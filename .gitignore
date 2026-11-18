@@ -1,0 +1,35 @@
+﻿# Build outputs & compiled binaries
+build/
+out/
+CMakeFiles/
+CMakeCache.txt
+*.exe
+*.dll
+*.obj
+*.o
+
+# Bundled third-party SFML SDK binaries (keep sqlite3.c/.h tracked)
+third_party/sfml-3.1.0/
+
+# Runtime SQLite databases & journals
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# IDE & editor files
+.vs/
+.vscode/
+.idea/
+.cache/
+*.user
+*.suo
+*.sln
+*.vcxproj*
+
+# OS & temporary files
+*.tmp
+*.bak
+*.log
+.DS_Store
+Thumbs.db
