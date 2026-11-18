@@ -1,0 +1,31 @@
+cmake_minimum_required(VERSION 3.16)
+project(MayorsOffice LANGUAGES C CXX)
+
+# Use C++20 cleanly (gives us simple helpers like .contains() and .starts_with() without heavy complexity)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# Point CMake directly to our bundled static SFML 3.1.0 SDK (built with matching GCC)
+list(PREPEND CMAKE_PREFIX_PATH "${CMAKE_SOURCE_DIR}/third_party/sfml-3.1.0")
+set(SFML_STATIC_LIBRARIES TRUE)
+find_package(SFML 3.1 COMPONENTS Graphics Window System Audio REQUIRED)
+
+# Enable strict compiler warnings on our C++ files (sqlite3.c compiles cleanly as plain C)
+if(MSVC)
+    add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/W4>)
+else()
+    add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-Wall> $<$<COMPILE_LANGUAGE:CXX>:-Wextra>)
+endif()
+
+# Shared domain + database logic (zero SFML headers so automated console tests stay fast and window-free)
+set(CORE_SRC
+    third_party/sqlite3.c)
+
+# 1. Main graphical game executable
+add_executable(MayorsOffice
+    ${CORE_SRC}
+    src/main.cpp)
+
+target_include_directories(MayorsOffice PRIVATE include third_party)
+target_link_libraries(MayorsOffice PRIVATE SFML::Graphics SFML::Window SFML::System SFML::Audio)
