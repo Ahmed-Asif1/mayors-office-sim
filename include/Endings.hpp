@@ -1,0 +1,18 @@
+#ifndef ENDINGS_HPP
+#define ENDINGS_HPP
+
+// Maps each EndingType (from EventModels.hpp) to its short code, headline, and story text.
+// Used by DatabaseManager (when archiving a finished term), GameRenderOverlays (ending screen),
+// and tests/sim_bot.cpp (printing ending names).
+#include "EventModels.hpp"
+
+// Text shown on the ending screen and saved to the archives.
+struct EndingInfo {
+    const char* code;
+    const char* title;
+    const char* epilogue;
+};
+
+const EndingInfo& endingInfo(EndingType type);
+
+#endif // ENDINGS_HPP
