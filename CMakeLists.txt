@@ -20,7 +20,8 @@ endif()
 
 # Shared domain + database logic (zero SFML headers so automated console tests stay fast and window-free)
 set(CORE_SRC
-    third_party/sqlite3.c)
+    third_party/sqlite3.c
+    src/CityState.cpp)
 
 # 1. Main graphical game executable
 add_executable(MayorsOffice
