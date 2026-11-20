@@ -22,6 +22,7 @@ endif()
 set(CORE_SRC
     third_party/sqlite3.c
     src/CityState.cpp
+    src/DatabaseManager.cpp
     src/Endings.cpp)
 
 # 1. Main graphical game executable
