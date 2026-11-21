@@ -25,6 +25,11 @@ set(CORE_SRC
     src/DatabaseManager.cpp
     src/Endings.cpp)
 
+# Copy assets/ next to the built .exe files once per build (avoids parallel Windows file-lock collisions)
+add_custom_target(copy_assets
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            ${CMAKE_SOURCE_DIR}/assets ${CMAKE_BINARY_DIR}/assets)
+
 # 1. Main graphical game executable
 add_executable(MayorsOffice
     ${CORE_SRC}
@@ -32,3 +37,4 @@ add_executable(MayorsOffice
 
 target_include_directories(MayorsOffice PRIVATE include third_party)
 target_link_libraries(MayorsOffice PRIVATE SFML::Graphics SFML::Window SFML::System SFML::Audio)
+add_dependencies(MayorsOffice copy_assets)
