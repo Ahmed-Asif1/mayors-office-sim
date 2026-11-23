@@ -33,7 +33,9 @@ add_custom_target(copy_assets
 # 1. Main graphical game executable
 add_executable(MayorsOffice
     ${CORE_SRC}
-    src/main.cpp)
+    src/main.cpp
+    src/AssetManager.cpp
+    src/UIWidgets.cpp)
 
 target_include_directories(MayorsOffice PRIVATE include third_party)
 target_link_libraries(MayorsOffice PRIVATE SFML::Graphics SFML::Window SFML::System SFML::Audio)
