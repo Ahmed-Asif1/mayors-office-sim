@@ -35,6 +35,7 @@ add_executable(MayorsOffice
     ${CORE_SRC}
     src/main.cpp
     src/AssetManager.cpp
+    src/AudioManager.cpp
     src/UIWidgets.cpp)
 
 target_include_directories(MayorsOffice PRIVATE include third_party)
