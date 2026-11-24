@@ -34,6 +34,7 @@ add_custom_target(copy_assets
 add_executable(MayorsOffice
     ${CORE_SRC}
     src/main.cpp
+    src/Game.cpp
     src/AssetManager.cpp
     src/AudioManager.cpp
     src/UIWidgets.cpp)
