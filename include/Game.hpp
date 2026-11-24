@@ -1,25 +1,180 @@
 #ifndef GAME_HPP
 #define GAME_HPP
 
+// Main game controller. Runs the 60 FPS loop: handleEvents() -> update(dt) -> render().
+// Owns the SFML window, textures/fonts (AssetManager), music/SFX (AudioManager),
+// SQLite saves (DatabaseManager), and current city stats (CityState).
+// Split across 4 .cpp files by job so each file stays focused and easy to navigate:
+//   - src/Game.cpp               : window setup, main loop, update(), and gameplay actions
+//   - src/GameInput.cpp          : mouse/keyboard event routing for every screen
+//   - src/GameRender.cpp         : main menu, HUD, office desk, monthly popup, tutorial, phone call
+//   - src/GameRenderOverlays.cpp : newspaper, ending screen + chart, and past-terms archive
+
+#include "AssetManager.hpp"
+#include "AudioManager.hpp"
+#include "CityState.hpp"
 #include "Constants.hpp"
+#include "DatabaseManager.hpp"
+#include "Endings.hpp"
+#include "EventModels.hpp"
+#include "UIWidgets.hpp"
 
 #include <SFML/Graphics.hpp>
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
-// Owns the window and the 60 FPS loop. Screens hook in one at a time.
 class Game {
 public:
     Game();
     void run();
 
 private:
-    void createWindow();
-    void handleEvents();
-    void update(float dt);
-    void render();
-    void applyLetterboxView(unsigned int windowWidth, unsigned int windowHeight);
+    static constexpr int NEWS_PER_PAGE = 3;
+    static constexpr int RUNS_PER_PAGE = 6;
 
+    // Window setup and main loop (src/Game.cpp)
+    void createWindow(bool fullscreen);
+    void toggleFullscreen();
+    void applyWindowIcon();
+    void applyLetterboxView(unsigned int windowWidth, unsigned int windowHeight);
+    void update(float dt);
+    void updateMainMenu();
+    void updateOfficeHub();
+    void updateArchives();
+
+    // Input handling (src/GameInput.cpp)
+    void handleEvents();
+    void handleKeyPressed(const sf::Event::KeyPressed& keyEvent);
+    void handleOfficeHubKey(sf::Keyboard::Key key);
+    void handleMainMenuClick(sf::Vector2f mousePos);
+    void handleMainMenuTextEntered(char32_t unicode);
+    void handleOfficeHubClick(sf::Vector2f mousePos);
+    void handleDialogueClick(sf::Vector2f mousePos);
+    void handleDialogueKeyPress(sf::Keyboard::Key key);
+    void handleNewspaperClick(sf::Vector2f mousePos);
+    void handleEndingClick(sf::Vector2f mousePos);
+    void handleArchivesClick(sf::Vector2f mousePos);
+    void dismissStatementModal();
+    void dismissTutorial();
+    void changeTaxRate(int newIndex);
+
+    // Core screen drawing (src/GameRender.cpp)
+    void render();
+    void drawBackdropDim(uint8_t alpha);
+    void drawDoubleFrame(sf::FloatRect outer, sf::Color fill, sf::Color outerCol,
+                         sf::Color innerCol, float outerThickness = 3.0f, float inset = 8.0f);
+    void renderMainMenu();
+    void renderHud();
+    void renderOfficeHub();
+    void renderMonthlyStatementModal();
+    void renderTutorialModal();
+    void renderEventDialogue();
+    void renderStatusBanner();
+
+    // Overlay screen drawing (src/GameRenderOverlays.cpp)
+    void renderNewspaperView();
+    void renderEndingScreen();
+    void renderEndingChart(sf::FloatRect chartRect);
+    void renderArchivesView();
+
+    // Gameplay actions and screen transitions (src/Game.cpp)
+    void refreshSlotSummaries();
+    void openNewspaper();
+    void openArchives();
+    void returnToMainMenu();
+    void startNewTerm();
+    void continueTerm();
+    void buildMonthQueueIfNeeded();
+    void openNextTelephoneEvent();
+    void onChoiceSelected(const ChoiceData& choice);
+    void checkAndLogHeatRumors();
+    void onAdvanceMonthClicked();
+    void onEmergencyBondClicked();
+    void onFleeClicked();
+    void triggerEnding(EndingType ending, int monthsSurvived);
+    void updateMusicForState();
+    void rebuildArchivesDeleteButtons();
+    int targetEventsForCurrentQueue() const;
+    bool hasPendingCalls() const;
+    int maxNewspaperPage() const;
+    int maxArchivesPage() const;
+
+    // Core SFML window, asset/audio loaders, SQLite DB, and active term state
+    ScreenState screen_ = ScreenState::MAIN_MENU;
     sf::RenderWindow window_;
     bool isFullscreen_ = false;
+    sf::Vector2u lastWindowSize_{0, 0};
+    AssetManager assets_;
+    AudioManager audio_;
+    DatabaseManager db_;
+    CityState city_;
+
+    // Data loaded from SQLite for the active screen
+    std::optional<EventData> currentEvent_;
+    std::optional<MonthlyStatement> statementModal_;
+    std::vector<NewsEntry> newsCache_;
+    std::vector<HistoryPoint> historyCache_;
+    std::vector<RunRecord> pastRunsCache_;
+    bool newsBadge_ = false;
+    bool breakingNewsBadge_ = false;
+    EndingType ending_ = EndingType::NONE;
+    int endingMonthsSurvived_ = 0;
+
+    // Save slot picker (slots 1-3) and 5 tax rate buttons
+    int selectedSlotId_ = 1;
+    std::array<SaveSlotSummary, 3> slotSummaries_;
+    std::array<sf::FloatRect, 3> slotCardBounds_;
+    std::array<sf::FloatRect, Constants::NUM_TAX_RATES> taxNotchBounds_;
+
+    // Animation timer, mouse position in 1280x720 coordinates, and UI flags
+    sf::Clock animClock_;
+    float elapsedSeconds_ = 0.0f;
+    sf::Vector2f mouseWorldPos_{0.0f, 0.0f};
+    std::string mayorNameInput_ = "Adam";
+    std::string statusBanner_;
+    int newspaperPage_ = 0;
+    int archivesPage_ = 0;
+    bool hideChoiceEffects_ = false;
+    bool showTutorial_ = false;
+
+    // Main menu buttons
+    UIWidgets::Button btnNewTerm_;
+    UIWidgets::Button btnContinue_;
+    UIWidgets::Button btnHowToPlay_;
+    UIWidgets::Button btnTogglePreview_;
+    UIWidgets::Button btnArchives_;
+    UIWidgets::Button btnExit_;
+
+    // Office desk hotspots and bottom bar buttons
+    UIWidgets::Hotspot phoneHotspot_;
+    UIWidgets::Hotspot newsHotspot_;
+    UIWidgets::Button btnAdvanceMonth_;
+    UIWidgets::Button btnFlee_;
+    UIWidgets::Button btnBond_;
+    UIWidgets::Button btnHubHelp_;
+    UIWidgets::Button btnHubMenu_;
+    UIWidgets::Button btnCloseStatement_;
+    UIWidgets::Button btnCloseTutorial_;
+
+    // Phone call choice cards and blind-mode toggle
+    std::vector<UIWidgets::ChoiceCard> choiceCards_;
+    UIWidgets::Button btnDialoguePreview_;
+
+    // Newspaper, ending, and archives screen buttons
+    UIWidgets::Button btnCloseNewspaper_;
+    UIWidgets::Button btnNewsPrev_;
+    UIWidgets::Button btnNewsNext_;
+    UIWidgets::Button btnEndingMenu_;
+    UIWidgets::Button btnEndingArchives_;
+    UIWidgets::Button btnArchivesBack_;
+    UIWidgets::Button btnArchivesClear_;
+    UIWidgets::Button btnArchivesPrev_;
+    UIWidgets::Button btnArchivesNext_;
+    std::vector<std::pair<int, UIWidgets::Button>> archiveDeleteButtons_;
 };
 
 #endif // GAME_HPP
