@@ -42,3 +42,17 @@ add_executable(MayorsOffice
 target_include_directories(MayorsOffice PRIVATE include third_party)
 target_link_libraries(MayorsOffice PRIVATE SFML::Graphics SFML::Window SFML::System SFML::Audio)
 add_dependencies(MayorsOffice copy_assets)
+
+# 2. Window-free automated verification tool (database validator)
+add_executable(SeedCheck ${CORE_SRC} tests/seed_check.cpp)
+
+foreach(t SeedCheck)
+    target_include_directories(${t} PRIVATE include third_party)
+    add_dependencies(${t} copy_assets)
+endforeach()
+
+if(UNIX AND NOT APPLE)
+    foreach(t MayorsOffice SeedCheck)
+        target_link_libraries(${t} PRIVATE dl pthread)
+    endforeach()
+endif()

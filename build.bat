@@ -3,7 +3,7 @@ setlocal
 set "PATH=C:\msys64\ucrt64\bin;C:\msys64\usr\bin;%PATH%"
 
 echo =========================================================
-echo  Building Mayor's Office
+echo  Building Mayor's Office (MayorsOffice, SeedCheck, SimBot)
 echo =========================================================
 
 cmake -S "%~dp0." -B "%~dp0build" -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -48,7 +48,17 @@ for %%D in (
 )
 
 echo.
+echo [INFO] Running SeedCheck validator...
+"%~dp0build\SeedCheck.exe" --no-pause
+if errorlevel 1 exit /b 1
+
+echo.
+echo [INFO] Running SimBot 10,000-run balance simulator...
+"%~dp0build\SimBot.exe" --no-pause
+if errorlevel 1 exit /b 1
+
+echo.
 echo =========================================================
-echo  BUILD SUCCEEDED!
+echo  BUILD AND ALL AUTOMATED CHECKS SUCCEEDED!
 echo  Run the game with: run.bat  (or build\MayorsOffice.exe)
 echo =========================================================
