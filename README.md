@@ -1,5 +1,7 @@
 # Mayor's Office: Choice-Based City Simulator
 
+[![Build, Test & Release (Windows)](https://github.com/Ahmed-Asif1/mayors-office-sim/actions/workflows/build.yml/badge.svg)](https://github.com/Ahmed-Asif1/mayors-office-sim/actions/workflows/build.yml)
+
 A 12-month political and editorial city-management game built in **C++20** with **SFML 3.1.0** and an embedded **SQLite 3.54.1** database.
 
 | Field | Details |

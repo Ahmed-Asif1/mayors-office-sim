@@ -1,0 +1,111 @@
+name: Build, Test & Release (Windows)
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSYS2 UCRT64 toolchain
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-freetype
+            mingw-w64-ucrt-x86_64-harfbuzz
+            mingw-w64-ucrt-x86_64-libvorbis
+            mingw-w64-ucrt-x86_64-libogg
+            mingw-w64-ucrt-x86_64-flac
+            unzip
+            curl
+
+      - name: Cache SFML 3.1.0 static SDK
+        id: cache-sfml
+        uses: actions/cache@v4
+        with:
+          path: third_party/sfml-3.1.0
+          key: sfml-3.1.0-ucrt64-static-v1
+
+      - name: Build & install SFML 3.1.0 (on cache miss)
+        if: steps.cache-sfml.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p /tmp/sfml-build
+          curl -fsSL https://github.com/SFML/SFML/archive/refs/tags/3.1.0.zip -o /tmp/sfml-build/sfml.zip
+          unzip -q /tmp/sfml-build/sfml.zip -d /tmp/sfml-build
+          cmake -S /tmp/sfml-build/SFML-3.1.0 -B /tmp/sfml-build/out -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DSFML_USE_SYSTEM_DEPS=ON \
+            -DSFML_BUILD_NETWORK=OFF \
+            -DSFML_BUILD_EXAMPLES=OFF \
+            -DSFML_BUILD_TEST_SUITE=OFF \
+            -DCMAKE_INSTALL_PREFIX="$(pwd)/third_party/sfml-3.1.0"
+          cmake --build /tmp/sfml-build/out --parallel
+          cmake --install /tmp/sfml-build/out
+
+      - name: Configure & Build Mayor's Office
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel
+
+      - name: Copy runtime DLLs next to executables
+        run: |
+          for dll in \
+            libfreetype-6.dll libFLAC.dll libvorbis-0.dll libvorbisenc-2.dll \
+            libvorbisfile-3.dll libogg-0.dll libgcc_s_seh-1.dll libstdc++-6.dll \
+            libwinpthread-1.dll libharfbuzz-0.dll libpng16-16.dll zlib1.dll \
+            libbz2-1.dll libbrotlidec.dll libbrotlicommon.dll libgraphite2.dll \
+            libglib-2.0-0.dll libintl-8.dll libiconv-2.dll libpcre2-8-0.dll; do
+            if [ -f "/ucrt64/bin/$dll" ]; then
+              cp "/ucrt64/bin/$dll" build/
+            fi
+          done
+
+      - name: Run SeedCheck & SimBot Automated Tests
+        run: |
+          ./build/SeedCheck.exe --no-pause
+          ./build/SimBot.exe --no-pause
+
+      - name: Package standalone Windows release zip
+        shell: pwsh
+        run: |
+          $stage = "release_pkg/MayorsOffice"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "build/MayorsOffice.exe" $stage
+          Copy-Item "build/*.dll" $stage
+          Copy-Item -Recurse "build/assets" "$stage/assets"
+          Copy-Item "README.md" $stage
+          Compress-Archive -Path "release_pkg/MayorsOffice" -DestinationPath "MayorsOffice-Windows-x64.zip" -Force
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MayorsOffice-Windows-x64
+          path: MayorsOffice-Windows-x64.zip
+
+      - name: Publish GitHub Release (on version tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: MayorsOffice-Windows-x64.zip
+          generate_release_notes: true
