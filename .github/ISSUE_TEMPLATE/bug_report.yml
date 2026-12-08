@@ -1,0 +1,46 @@
+name: Bug report
+description: Something broke in the game or in one of the test tools
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying it. Screenshots or the console output help a lot.
+  - type: dropdown
+    id: target
+    attributes:
+      label: Where did it happen
+      options:
+        - MayorsOffice.exe
+        - SeedCheck.exe
+        - SimBot.exe
+        - Build / CMake
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you expected, what actually showed up.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start a run in slot 2
+        2. Set tax to Very Low
+        3. End month twice
+        4. ...
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: v1.0.0
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console output
+      render: text
