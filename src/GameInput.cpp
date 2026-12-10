@@ -1,0 +1,419 @@
+// Handles all SFML window, keyboard, and mouse events for every screen.
+// Connects to gameplay actions in src/Game.cpp.
+#include "Game.hpp"
+
+using namespace std;
+
+// Polls SFML 3 window events and routes input to the active screen.
+// In SFML 3, pollEvent() returns std::optional<sf::Event>; we check its type with
+// event->is<...>() or extract its data pointer with event->getIf<...>().
+// Mouse clicks go through mapPixelToCoords so coordinates stay in 1280x720 even when resized.
+void Game::handleEvents() {
+    while (const optional event = window_.pollEvent()) {
+        if (event->is<sf::Event::Closed>()) {
+            window_.close();
+            return;
+        }
+
+        if (const auto* resized = event->getIf<sf::Event::Resized>()) {
+            applyLetterboxView(resized->size.x, resized->size.y);
+            mouseWorldPos_ = window_.mapPixelToCoords(sf::Mouse::getPosition(window_));
+        }
+
+        if (const auto* moved = event->getIf<sf::Event::MouseMoved>()) {
+            mouseWorldPos_ = window_.mapPixelToCoords(moved->position);
+        }
+
+        if (const auto* entered = event->getIf<sf::Event::TextEntered>()) {
+            if (screen_ == ScreenState::MAIN_MENU) {
+                handleMainMenuTextEntered(entered->unicode);
+            }
+        }
+
+        if (const auto* keyPressed = event->getIf<sf::Event::KeyPressed>()) {
+            if (keyPressed->code == sf::Keyboard::Key::F11 ||
+                (keyPressed->code == sf::Keyboard::Key::Enter && keyPressed->alt)) {
+                toggleFullscreen();
+                return; // Recreating the window invalidates leftover events in this frame
+            }
+            handleKeyPressed(*keyPressed);
+        }
+
+        if (const auto* mouseBtn = event->getIf<sf::Event::MouseButtonPressed>()) {
+            if (mouseBtn->button == sf::Mouse::Button::Left) {
+                const sf::Vector2f clickPos = window_.mapPixelToCoords(mouseBtn->position);
+                mouseWorldPos_ = clickPos;
+
+                switch (screen_) {
+                    case ScreenState::MAIN_MENU:      handleMainMenuClick(clickPos); break;
+                    case ScreenState::OFFICE_HUB:     handleOfficeHubClick(clickPos); break;
+                    case ScreenState::EVENT_DIALOGUE: handleDialogueClick(clickPos); break;
+                    case ScreenState::NEWSPAPER_VIEW: handleNewspaperClick(clickPos); break;
+                    case ScreenState::ENDING_SCREEN:  handleEndingClick(clickPos); break;
+                    case ScreenState::ARCHIVES_VIEW:  handleArchivesClick(clickPos); break;
+                }
+            }
+        }
+    }
+}
+
+// Routes keyboard presses to whichever screen is currently open.
+void Game::handleKeyPressed(const sf::Event::KeyPressed& keyEvent) {
+    const sf::Keyboard::Key key = keyEvent.code;
+
+    // Ignore 'M' on the main menu so the player can type it in the mayor's name.
+    if (key == sf::Keyboard::Key::M && screen_ != ScreenState::MAIN_MENU) {
+        audio_.toggleMute();
+        return;
+    }
+
+    if (showTutorial_) {
+        if (key == sf::Keyboard::Key::Escape ||
+            key == sf::Keyboard::Key::Space ||
+            key == sf::Keyboard::Key::Enter) {
+            dismissTutorial();
+        }
+        return;
+    }
+
+    switch (screen_) {
+        case ScreenState::EVENT_DIALOGUE:
+            handleDialogueKeyPress(key);
+            break;
+        case ScreenState::OFFICE_HUB:
+            handleOfficeHubKey(key);
+            break;
+        case ScreenState::NEWSPAPER_VIEW:
+            if (key == sf::Keyboard::Key::Escape) {
+                audio_.playSfx("page_flip");
+                screen_ = ScreenState::OFFICE_HUB;
+            } else if (key == sf::Keyboard::Key::Left && newspaperPage_ > 0) {
+                audio_.playSfx("page_flip");
+                --newspaperPage_;
+            } else if (key == sf::Keyboard::Key::Right && newspaperPage_ < maxNewspaperPage()) {
+                audio_.playSfx("page_flip");
+                ++newspaperPage_;
+            }
+            break;
+        case ScreenState::ENDING_SCREEN:
+            if (key == sf::Keyboard::Key::Escape) {
+                returnToMainMenu();
+            }
+            break;
+        case ScreenState::ARCHIVES_VIEW:
+            if (key == sf::Keyboard::Key::Escape) {
+                returnToMainMenu();
+            } else if (key == sf::Keyboard::Key::Left && archivesPage_ > 0) {
+                audio_.playSfx("page_flip");
+                --archivesPage_;
+                rebuildArchivesDeleteButtons();
+            } else if (key == sf::Keyboard::Key::Right && archivesPage_ < maxArchivesPage()) {
+                audio_.playSfx("page_flip");
+                ++archivesPage_;
+                rebuildArchivesDeleteButtons();
+            }
+            break;
+        case ScreenState::MAIN_MENU:
+            break;
+    }
+}
+
+// Closes the end-of-month popup and rings the phone if the new month has calls waiting.
+void Game::dismissStatementModal() {
+    statementModal_.reset();
+    if (hasPendingCalls()) {
+        audio_.playSfx("phone_ring");
+    }
+}
+
+// Closes the 1-page How to Play overlay and rings the phone if starting a term with calls waiting.
+void Game::dismissTutorial() {
+    showTutorial_ = false;
+    audio_.playSfx("page_flip");
+    if (screen_ == ScreenState::OFFICE_HUB && !statementModal_ && hasPendingCalls()) {
+        audio_.playSfx("phone_ring");
+    }
+}
+
+// Changes the tax slider level if valid, saves the change, and plays a page-flip sound.
+void Game::changeTaxRate(int newIndex) {
+    if (newIndex < 0 || newIndex >= Constants::NUM_TAX_RATES || newIndex == city_.taxRateIndex) {
+        return;
+    }
+    city_.setTaxRate(newIndex);
+    db_.saveGame(city_);
+    audio_.playSfx("page_flip");
+}
+
+// Keyboard shortcuts on the office desk:
+// P/C = answer phone, N = open newspaper, Space/Enter = end month, Left/Right = change tax rate.
+void Game::handleOfficeHubKey(sf::Keyboard::Key key) {
+    if (statementModal_) {
+        if (key == sf::Keyboard::Key::Space ||
+            key == sf::Keyboard::Key::Enter ||
+            key == sf::Keyboard::Key::Escape) {
+            dismissStatementModal();
+        }
+        return;
+    }
+
+    if (key == sf::Keyboard::Key::P || key == sf::Keyboard::Key::C) {
+        if (hasPendingCalls()) {
+            openNextTelephoneEvent();
+        }
+    } else if (key == sf::Keyboard::Key::N) {
+        openNewspaper();
+    } else if (key == sf::Keyboard::Key::Space || key == sf::Keyboard::Key::Enter) {
+        if (!hasPendingCalls()) {
+            audio_.playSfx("stamp_thud");
+            onAdvanceMonthClicked();
+        }
+    } else if (key == sf::Keyboard::Key::Left || key == sf::Keyboard::Key::LBracket) {
+        changeTaxRate(city_.taxRateIndex - 1);
+    } else if (key == sf::Keyboard::Key::Right || key == sf::Keyboard::Key::RBracket) {
+        changeTaxRate(city_.taxRateIndex + 1);
+    } else if (key == sf::Keyboard::Key::F1 || key == sf::Keyboard::Key::Slash) {
+        audio_.playSfx("page_flip");
+        showTutorial_ = true;
+    }
+}
+
+// Handles typing the mayor's name on the Main Menu (Backspace deletes, max 18 ASCII chars).
+void Game::handleMainMenuTextEntered(char32_t unicode) {
+    if (showTutorial_) {
+        return;
+    }
+    if (unicode == 8) {
+        if (!mayorNameInput_.empty()) {
+            mayorNameInput_.pop_back();
+        }
+    } else if (unicode >= 32 && unicode < 127) {
+        if (mayorNameInput_.size() < 18) {
+            mayorNameInput_.push_back(static_cast<char>(unicode));
+        }
+    }
+}
+
+// Handles clicks on the 3 save slot cards and the Main Menu buttons.
+void Game::handleMainMenuClick(sf::Vector2f mousePos) {
+    if (showTutorial_) {
+        if (btnCloseTutorial_.contains(mousePos)) {
+            dismissTutorial();
+        }
+        return;
+    }
+
+    for (int i = 0; i < 3; ++i) {
+        const size_t idx = static_cast<size_t>(i);
+        if (slotCardBounds_[idx].contains(mousePos)) {
+            if (selectedSlotId_ != i + 1) {
+                selectedSlotId_ = i + 1;
+                audio_.playSfx("page_flip");
+                const SaveSlotSummary& sum = slotSummaries_[idx];
+                if (sum.occupied && !sum.mayorName.empty()) {
+                    mayorNameInput_ = UIWidgets::sanitizeMayorName(sum.mayorName);
+                }
+            }
+            return;
+        }
+    }
+
+    if (btnNewTerm_.contains(mousePos)) {
+        audio_.playSfx("stamp_thud");
+        startNewTerm();
+    } else if (btnContinue_.enabled && btnContinue_.contains(mousePos)) {
+        audio_.playSfx("stamp_thud");
+        continueTerm();
+    } else if (btnHowToPlay_.contains(mousePos)) {
+        audio_.playSfx("page_flip");
+        showTutorial_ = true;
+    } else if (btnTogglePreview_.contains(mousePos)) {
+        audio_.playSfx("page_flip");
+        hideChoiceEffects_ = !hideChoiceEffects_;
+    } else if (btnArchives_.contains(mousePos)) {
+        openArchives();
+    } else if (btnExit_.contains(mousePos)) {
+        window_.close();
+    }
+}
+
+// Handles clicks on the office desk: tax slider, telephone, newspaper, and bottom action buttons.
+void Game::handleOfficeHubClick(sf::Vector2f mousePos) {
+    if (showTutorial_) {
+        if (btnCloseTutorial_.contains(mousePos)) {
+            dismissTutorial();
+        }
+        return;
+    }
+
+    if (statementModal_) {
+        if (btnCloseStatement_.contains(mousePos)) {
+            dismissStatementModal();
+        }
+        return;
+    }
+
+    if (btnHubHelp_.contains(mousePos)) {
+        audio_.playSfx("page_flip");
+        showTutorial_ = true;
+        return;
+    }
+
+    if (btnHubMenu_.contains(mousePos)) {
+        db_.saveGame(city_);
+        returnToMainMenu();
+        return;
+    }
+
+    for (int i = 0; i < Constants::NUM_TAX_RATES; ++i) {
+        if (taxNotchBounds_[static_cast<size_t>(i)].contains(mousePos)) {
+            changeTaxRate(i);
+            return;
+        }
+    }
+
+    if (phoneHotspot_.contains(mousePos)) {
+        if (hasPendingCalls()) {
+            openNextTelephoneEvent();
+        }
+        return;
+    }
+
+    if (newsHotspot_.contains(mousePos)) {
+        openNewspaper();
+        return;
+    }
+
+    if (!hasPendingCalls() && btnAdvanceMonth_.contains(mousePos)) {
+        audio_.playSfx("stamp_thud");
+        onAdvanceMonthClicked();
+        return;
+    }
+
+    if (city_.canIssueEmergencyBond() && btnBond_.contains(mousePos)) {
+        audio_.playSfx("stamp_thud");
+        onEmergencyBondClicked();
+        return;
+    }
+
+    if (city_.canFlee() && btnFlee_.contains(mousePos)) {
+        audio_.playSfx("stamp_thud");
+        onFleeClicked();
+        return;
+    }
+}
+
+// Handles clicks during a phone call: Blind Mode toggle or one of the enabled choice cards.
+void Game::handleDialogueClick(sf::Vector2f mousePos) {
+    if (!currentEvent_) {
+        screen_ = ScreenState::OFFICE_HUB;
+        return;
+    }
+
+    if (btnDialoguePreview_.contains(mousePos)) {
+        audio_.playSfx("page_flip");
+        hideChoiceEffects_ = !hideChoiceEffects_;
+        return;
+    }
+
+    for (size_t i = 0; i < choiceCards_.size() && i < currentEvent_->choices.size(); ++i) {
+        if (choiceCards_[i].enabled && choiceCards_[i].contains(mousePos)) {
+            onChoiceSelected(currentEvent_->choices[i]);
+            return;
+        }
+    }
+}
+
+// Keyboard shortcuts during a phone call: 1-4 picks a choice, H toggles Blind Mode.
+void Game::handleDialogueKeyPress(sf::Keyboard::Key key) {
+    if (!currentEvent_) {
+        return;
+    }
+    if (key == sf::Keyboard::Key::H) {
+        audio_.playSfx("page_flip");
+        hideChoiceEffects_ = !hideChoiceEffects_;
+        return;
+    }
+
+    int idx = -1;
+    if (key == sf::Keyboard::Key::Num1 || key == sf::Keyboard::Key::Numpad1) idx = 0;
+    if (key == sf::Keyboard::Key::Num2 || key == sf::Keyboard::Key::Numpad2) idx = 1;
+    if (key == sf::Keyboard::Key::Num3 || key == sf::Keyboard::Key::Numpad3) idx = 2;
+    if (key == sf::Keyboard::Key::Num4 || key == sf::Keyboard::Key::Numpad4) idx = 3;
+
+    if (idx >= 0 && static_cast<size_t>(idx) < choiceCards_.size()) {
+        const size_t choiceIdx = static_cast<size_t>(idx);
+        if (choiceCards_[choiceIdx].enabled) {
+            onChoiceSelected(currentEvent_->choices[choiceIdx]);
+        }
+    }
+}
+
+// Handles page flipping and closing on the Newspaper screen.
+void Game::handleNewspaperClick(sf::Vector2f mousePos) {
+    if (btnCloseNewspaper_.contains(mousePos)) {
+        audio_.playSfx("page_flip");
+        screen_ = ScreenState::OFFICE_HUB;
+        return;
+    }
+    if (newspaperPage_ > 0 && btnNewsPrev_.contains(mousePos)) {
+        audio_.playSfx("page_flip");
+        --newspaperPage_;
+        return;
+    }
+    if (newspaperPage_ < maxNewspaperPage() && btnNewsNext_.contains(mousePos)) {
+        audio_.playSfx("page_flip");
+        ++newspaperPage_;
+        return;
+    }
+}
+
+// Handles Return to Menu and View Past Terms buttons on the Ending screen.
+void Game::handleEndingClick(sf::Vector2f mousePos) {
+    if (btnEndingMenu_.contains(mousePos)) {
+        returnToMainMenu();
+        return;
+    }
+    if (btnEndingArchives_.contains(mousePos)) {
+        openArchives();
+        return;
+    }
+}
+
+// Handles pagination, Clear All History, and per-row Delete buttons on the Archives screen.
+void Game::handleArchivesClick(sf::Vector2f mousePos) {
+    if (btnArchivesBack_.contains(mousePos)) {
+        returnToMainMenu();
+        return;
+    }
+    if (!pastRunsCache_.empty() && btnArchivesClear_.contains(mousePos)) {
+        audio_.playSfx("stamp_thud");
+        db_.clearAllPastRuns();
+        pastRunsCache_.clear();
+        archivesPage_ = 0;
+        rebuildArchivesDeleteButtons();
+        return;
+    }
+    if (archivesPage_ > 0 && btnArchivesPrev_.contains(mousePos)) {
+        audio_.playSfx("page_flip");
+        --archivesPage_;
+        rebuildArchivesDeleteButtons();
+        return;
+    }
+    if (archivesPage_ < maxArchivesPage() && btnArchivesNext_.contains(mousePos)) {
+        audio_.playSfx("page_flip");
+        ++archivesPage_;
+        rebuildArchivesDeleteButtons();
+        return;
+    }
+
+    for (const auto& [runId, btn] : archiveDeleteButtons_) {
+        if (btn.contains(mousePos)) {
+            audio_.playSfx("stamp_thud");
+            db_.deletePastRun(runId);
+            pastRunsCache_ = db_.getPastRuns();
+            rebuildArchivesDeleteButtons();
+            return;
+        }
+    }
+}

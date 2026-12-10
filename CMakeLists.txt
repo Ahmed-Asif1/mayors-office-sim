@@ -35,6 +35,9 @@ add_executable(MayorsOffice
     ${CORE_SRC}
     src/main.cpp
     src/Game.cpp
+    src/GameInput.cpp
+    src/GameRender.cpp
+    src/GameRenderOverlays.cpp
     src/AssetManager.cpp
     src/AudioManager.cpp
     src/UIWidgets.cpp)
