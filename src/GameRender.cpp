@@ -294,11 +294,11 @@ void Game::renderOfficeHub() {
     string cueText;
     if (!readyToAdvance) {
         cueText = to_string(remainingCalls) + (remainingCalls == 1 ? " call waiting" : " calls waiting")
-                + " — answer Telephone (P)";
+                + ": Answer Phone (P)";
     } else if (city_.currentMonth < Constants::MAX_MONTHS) {
-        cueText = "All calls done — set Tax or End " + string(monthName(city_.currentMonth));
+        cueText = "All calls done: Set Tax or End " + string(monthName(city_.currentMonth));
     } else {
-        cueText = "Final calls done — proceed to Election Night";
+        cueText = "Final calls done: Head to Election Night";
     }
     drawText(window_, cueText, uiBold, 14, readyToAdvance ? COLOR_GREEN : COLOR_RED, 418.0f, 446.0f, 444.0f);
     drawRule(window_, 418.0f, 472.0f, 444.0f, 1.0f, sf::Color(178, 162, 134, 255));
@@ -435,7 +435,7 @@ void Game::renderTutorialModal() {
     drawFittedSprite(window_, assets_.getTexture("icon_personal"),
                      sf::FloatRect({colXs[1] + 154.0f, colY + 52.0f}, {54.0f, 54.0f}), 2.0f);
     drawCenteredText(window_, "Balance Stats", uiBold, 18, COLOR_RED, colXs[1] + colW * 0.5f, colY + 150.0f);
-    drawWrappedText(window_, "Avoid $0 Cash, 0% Approval, or Raid.", uiFont, 15, COLOR_INK,
+    drawWrappedText(window_, "Keep cash, approval, and secrets safe.", uiFont, 15, COLOR_INK,
                     colXs[1] + 22.0f, colY + 186.0f, colW - 44.0f, 1.25f);
 
     // Column 3: Survive 12 Months

@@ -47,6 +47,11 @@ target_include_directories(MayorsOffice PRIVATE include third_party)
 target_link_libraries(MayorsOffice PRIVATE SFML::Graphics SFML::Window SFML::System SFML::Audio)
 add_dependencies(MayorsOffice copy_assets)
 
+# Hide the black console window behind the GUI when launching MayorsOffice.exe on Windows (MinGW supports main() with -mwindows)
+if(MINGW)
+    set_target_properties(MayorsOffice PROPERTIES WIN32_EXECUTABLE TRUE)
+endif()
+
 # 2. Window-free automated verification tools (database validator & 10,000-run balance bot)
 add_executable(SeedCheck ${CORE_SRC} tests/seed_check.cpp)
 add_executable(SimBot    ${CORE_SRC} tests/sim_bot.cpp)

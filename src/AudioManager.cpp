@@ -49,7 +49,7 @@ static float defaultSfxScale(const string& key) {
     if (key == "stamp_thud")      return 0.76f;
     if (key == "cheering")        return 0.80f;
     if (key == "clock_tick")      return 0.55f;
-    if (key == "typewriter_tick") return 0.30f;
+    if (key == "typewriter_tick") return 0.22f;
     return 1.0f;
 }
 

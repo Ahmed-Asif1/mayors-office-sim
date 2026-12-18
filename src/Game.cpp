@@ -74,13 +74,15 @@ Game::Game()
 
     btnDeskRally_ = UIWidgets::Button(
         Layout::BTN_DESK_RALLY,
-        "Public Rally  (-$15k · +6%)",
+        "Public Rally  (-$" + to_string(Constants::RALLY_COST / 1000)
+        + "k · +" + to_string(Constants::RALLY_POPULARITY_GAIN) + "%)",
         true, false, true
     );
     btnDeskDeal_ = UIWidgets::Button(
         Layout::BTN_DESK_DEAL,
-        "Backroom Deal (+$14k · -3%)",
-        true, true, true
+        "Backroom Deal (+$" + to_string(Constants::DEAL_PERSONAL_GAIN / 1000)
+        + "k · " + to_string(Constants::DEAL_POPULARITY_PENALTY) + "%)",
+        true, false, true
     );
 
     btnAdvanceMonth_   = UIWidgets::Button(Layout::BTN_ADVANCE_MONTH, "Answer Calls First", false);
@@ -484,9 +486,9 @@ void Game::updateDialogue(float dt) {
             static_cast<float>(wrappedDialogueText_.getSize()),
             typewriterChars_ + dt * Constants::TYPEWRITER_CHARS_PER_SEC
         );
-        // Play a soft typewriter key tap every 4 non-space characters while the caller speaks.
+        // Play a soft typewriter key tap every 7 non-space characters while the caller speaks.
         const size_t visibleNow = static_cast<size_t>(typewriterChars_);
-        if (visibleNow >= lastTypewriterTickChar_ + 4 && visibleNow > 0 && visibleNow <= wrappedDialogueText_.getSize()) {
+        if (visibleNow >= lastTypewriterTickChar_ + 7 && visibleNow > 0 && visibleNow <= wrappedDialogueText_.getSize()) {
             const char32_t ch = wrappedDialogueText_[visibleNow - 1];
             if (ch != U' ' && ch != U'\n') {
                 audio_.playSfx("typewriter_tick");

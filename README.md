@@ -1,48 +1,57 @@
 # Mayor's Office: Choice-Based City Simulator
 
 [![Build, Test & Release (Windows)](https://github.com/Ahmed-Asif1/mayors-office-sim/actions/workflows/build.yml/badge.svg)](https://github.com/Ahmed-Asif1/mayors-office-sim/actions/workflows/build.yml)
+[![Release v1.0.0](https://img.shields.io/github/v/release/Ahmed-Asif1/mayors-office-sim?label=Download)](https://github.com/Ahmed-Asif1/mayors-office-sim/releases/tag/1.0.0)
 
-A 12-month city-management and political choice game written in **C++20** using **SFML 3.1.0** and embedded **SQLite 3.54.1**.
+A 12-month political city-management game written in **C++20** with **SFML 3.1.0** and embedded **SQLite 3.54.1**. Sit behind the Mayor's desk, answer two calls a month, set taxes, read the fallout in *The Metropolitan Chronicle*, and try to survive until Election Night.
 
-| Field | Details |
-| :--- | :--- |
-| **Author** | Muhammad Ahmed |
-| **CMS ID** | `588722` |
-| **Class** | `BSCS16-B` |
-| **Course** | Fundamentals of Computer Programming (CS-110), NUST |
-| **Tech Stack** | C++20, SFML 3.1.0 (Graphics, Window, Audio), Embedded SQLite 3.54.1, CMake + Ninja |
+![Mayor's Office Desk](docs/screenshots/office-desk.png)
+
+> **Quick Play (Windows x64):** Grab `MayorsOffice-Windows-x64.zip` from the [v1.0.0 Release](https://github.com/Ahmed-Asif1/mayors-office-sim/releases/tag/1.0.0), unzip it, and run `MayorsOffice.exe`. No installer or database setup needed.
 
 ---
 
-## Overview
+## Screenshots
 
-You play as the newly elected Mayor for a **12-month term**. Each month, two callers ring your desk phone (the City Treasurer, Police Chief, Council Speaker, Federal Prosecutor, real-estate developer Victor Vance, Don Moretti, union leaders, journalists, judges, and civic activists). Every choice you sign changes the city's books, sets flags that unlock or block later events across **48 events and 152 choices** (including **10 timed 15-second Urgent crisis calls**), and prints a front-page story in *The Metropolitan Chronicle*.
+| Main Menu (3 Saves) | Phone Call Decisions |
+| :---: | :---: |
+| ![Main Menu](docs/screenshots/main-menu.png) | ![Phone Call](docs/screenshots/phone-call.png) |
+| **The Metropolitan Chronicle** | **Special-Edition Ending & Chart** |
+| ![Newspaper](docs/screenshots/newspaper.png) | ![Ending Report](docs/screenshots/ending-raid.png) |
+
+---
+
+## How the Game Works
+
+You serve one **12-month term** in City Hall. Every month, two callers ring your desk phone: the City Treasurer, Police Chief, Chronicle Editor, City Judge, Council Speaker, Labor Union Boss, Federal Prosecutor, real-estate developer Victor Vance, Don Moretti, and civic activists.
+
+Every choice you sign updates the city's books, prints a front-page story, and sets story flags that unlock or block follow-up calls across **48 events and 152 choices** (including **10 timed 15-second Urgent crisis calls** and **6 multi-month story arcs**).
 
 ### The Four Stats
 
-- **Public Approval (0-100%):** Tracks voter trust and multiplies monthly tax income. Hitting `0%` triggers an early recall; finishing Month 12 at `55%+` wins re-election.
-- **City Treasury (\$):** Pays monthly upkeep (`$8,000` base, plus `$3,000/mo` if you use the one-time Emergency Bond) and funds city projects. Dropping to `$0` ends the run in bankruptcy.
-- **Personal Cash (\$):** Your private account. Reaching `$120,000` unlocks the **Flee Country** escape button.
-- **Corruption Heat (0-100%, hidden):** Tracks federal scrutiny behind the scenes (cooling naturally by `2` each month if you stay quiet). The number stays hidden until the end of the term. Instead, red **Breaking!** rumor stories appear in the Newspaper at Heat `20`, `40`, `60`, and `75`, and the office art and music shift into crisis mode at Heat `60`, Approval `<= 20%`, Treasury `<= $25,000`, or Month `10`.
+| Stat | What It Does | Watch Out For |
+| :--- | :--- | :--- |
+| **Public Approval** (`0-100%`) | Drives voter trust and multiplies monthly tax income. | Hitting `0%` triggers an early recall. You need `55%+` in Month 12 to win re-election. |
+| **City Treasury** (`$`) | Pays `$8,000/mo` city upkeep (`+$3,000/mo` with Emergency Bond) and funds projects. | Dropping to `$0` ends the term in bankruptcy. |
+| **Personal Cash** (`$`) | Your private bank account (starts at `$5,000`). | Reaching `$120,000` unlocks **Flee Country**. |
+| **Corruption Heat** (`0-100%`, hidden) | Tracks federal scrutiny behind the scenes (cools by `-2` each month). | Stays hidden until the ending. Red **Breaking!** rumors appear at `20 / 40 / 60 / 75`; reaching `85%` triggers a dawn federal raid. |
 
-### Main Features
+### Desk Tools
 
-- **3 Saves (`Save 1`–`Save 3`):** Compact Main Menu card showing the pixel-art office around the edges, with clear **`Resume`** + **`New Game`** (with inline click-again overwrite confirmation) or **`Play`** on empty saves, plus automatic saving after every choice, desk action, and month.
-- **3-Icon Visual How to Play:** Opens automatically on a brand-new save and can be reopened anytime from the Main Menu or `?` in the HUD.
-- **5-Level Tax Slider:** Pick from `Very Low` to `Austerity` to trade monthly tax revenue against monthly Approval changes.
-- **Rare Strategic Desk Actions (3-Month Cooldown):** Choose between **Public Rally** (`-$15,000` Treasury → `+6%` Approval) or **Backroom Deal** (`+$12,000` Personal Cash → `+10` hidden Heat, `-3%` Approval) once every 3 months.
-- **Timed Urgent Crisis Calls & Tactile Feedback:** High-stakes calls ring with a live **15-second countdown bar** (stalling costs `-5%` Approval), typewriter caller quotes, sliding caller portraits with overlapping nameplates, icon-pill choice cards, red **`SIGNED`** stamp feedback, smooth rolling HUD numbers, floating stat delta popups, and subtle screen shake.
-- **Uncluttered Desk & Graceful Blind Mode (`H`):** **Emergency Bond** and **Flee Country** stay hidden until unlocked. Turning on Blind Mode omits choice stat pills completely and centers choice text cleanly.
-- **Broadsheet Newspaper & Special-Edition Endings:** Framed articles with color-coded stat impacts, a live City Hall summary strip, outcome-colored ending banners, a visual Corruption Heat meter (with an 85% raid threshold mark), a 12-month Approval/Treasury chart, and a persistent **Past Terms Archive**.
+- **5-Level Tax Slider:** Trade monthly cash against voter approval (`Very Low` to `Austerity`).
+- **Desk Actions (3-Month Cooldown):** Pick **Public Rally** (`-$15k` Treasury, `+6%` Approval) or **Backroom Deal** (`+$12k` Personal, `-3%` Approval, `+10` hidden Heat) once every 3 months.
+- **Emergency Bond & Flee Country:** Stay out of sight until unlocked (`Treasury < $20,000` for a one-time `+$45k` bond; `Personal >= $120,000` to attempt an airport escape).
+- **Blind Mode (`H`):** Hides stat preview pills during phone calls if you want to play purely from the dialogue.
+- **3 Saves & Past Terms Archive:** Auto-saves after every decision, desk action, and month across `Save 1-3`, and records every finished run in the Archive.
 
 ---
 
 ## The 8 Endings
 
-| Ending | Condition |
+| Ending | How You Get It |
 | :--- | :--- |
-| **Bankruptcy** | City Treasury drops to `$0` or below |
-| **Recalled Early** | Public Approval drops to `0%` before Election Night |
+| **Municipal Default** | City Treasury drops to `$0` or below |
+| **Recalled Early** | Public Approval hits `0%` before Election Night |
 | **Federal Raid** | Hidden Corruption Heat reaches `85%+` |
 | **Airport Escape** | Click **Flee Country** (`Personal >= $120,000`) with Heat `< 75%` |
 | **Caught Fleeing** | Click **Flee Country** (`Personal >= $120,000`) with Heat `>= 75%` |
@@ -54,110 +63,114 @@ You play as the newly elected Mayor for a **12-month term**. Each month, two cal
 
 ## Controls
 
-| Screen | Mouse / Key | Action |
+| Where | Input | Action |
 | :--- | :--- | :--- |
-| **Any Screen** | `F11` or `Alt+Enter` | Toggle fullscreen / windowed mode (16:9 letterboxed) |
-| **Gameplay Screens** | `M` | Mute / unmute music and sound effects (disabled while typing on Main Menu) |
-| **Main Menu** | Type / `Backspace`, Click | Edit Mayor's name, pick Save 1-3, click Resume / New Game / Play, open **How to Play**, toggle Blind Mode, or view Archives |
-| **Office Desk** | Click `?` or press `?` / `F1` | Open the 1-page **How to Play** briefing (`Space`, `Enter`, or `Esc` to close) |
-| **Office Desk** | Click Telephone or `P` / `C` | Answer the next waiting call |
-| **Office Desk** | Click Newspaper or `N` | Open *The Metropolitan Chronicle* |
-| **Office Desk** | Click Tax Notch or `Left` / `Right` (`[` / `]`) | Change Tax Rate (`Very Low` to `Austerity`) |
-| **Office Desk** | Click End Month or `Space` / `Enter` | Settle monthly taxes and upkeep, then move to the next month |
-| **Office Desk** | Click **Public Rally** / **Backroom Deal** | Use a rare strategic desk action (shares a 3-month cooldown) |
-| **Office Desk** | Click **Emergency Bond** / **Flee Country** | Appears once unlocked (`Treasury < $20,000` or `Personal >= $120,000`) |
-| **Month Summary** | Click button or `Space` / `Enter` / `Esc` | Close the summary popup and start the next month |
-| **Phone Call** | Click memo or `Space` / `Enter` | Skip typewriter text reveal |
-| **Phone Call** | Click card or `1`-`4` (top row or Numpad) | Stamp and confirm that decision |
-| **Phone Call** | Click button or `H` | Toggle Blind Mode (cleanly hide/show stat pills) |
-| **Newspaper / Archives** | `Left` / `Right`, `Esc` | Flip pages / close back to Office or Main Menu |
-| **Ending Screen** | Click buttons or `Esc` | Return to Main Menu or open Past Terms Archive |
+| **Anywhere** | `F11` or `Alt+Enter` | Toggle fullscreen (16:9 letterboxed) |
+| **Gameplay** | `M` | Mute / unmute music and sound effects |
+| **Office Desk** | `P` / `C` or click Phone | Answer the next call |
+| **Office Desk** | `N` or click Newspaper | Read *The Metropolitan Chronicle* |
+| **Office Desk** | `Left` / `Right` (`[` / `]`) | Change Tax Rate |
+| **Office Desk** | `Space` / `Enter` | End Month and settle taxes/upkeep |
+| **Office Desk** | `?` or `F1` | Open the 1-page **How to Play** card |
+| **Phone Call** | `Space` or click memo | Finish typewriter reveal immediately |
+| **Phone Call** | `1`-`4` or click card | Stamp and sign that choice |
+| **Phone Call** | `H` | Toggle Blind Mode |
+| **Overlays** | `Left` / `Right`, `Esc` | Flip pages / close |
 
 ---
 
 ## Architecture
 
-The codebase splits into three layers:
+The codebase is split into three clean layers so game rules never depend on SFML graphics:
 
-1. **Game Rules (`CityState`, `Constants.hpp`, `Endings`):** Pure C++20 logic with zero SFML headers. Handles choice checks, stat clamping, monthly tax/upkeep math, and ending checks so the console test tools can simulate 10,000 runs in under a second without a window.
-2. **Database (`DatabaseManager` + `assets/sql/`):** Embedded SQLite 3.54.1 with automatic cleanup (`SqlQuery` calls `sqlite3_finalize` on scope exit) and prepared statements across 7 tables (`events`, `choices`, `save_slots`, `decision_log`, `rumors`, `past_runs`, `run_history`).
-3. **UI & Audio (`Game*.cpp`, `Layout.hpp`, `UIWidgets`, `AssetManager`, `AudioManager`):** 60 FPS SFML 3.1.0 loop (`handleEvents -> update -> render`), 16:9 letterbox scaling, Windows High-DPI support, bundled serif fonts, smooth OGG music fades, and fallback textures if an image is missing.
+```text
+Rules (Pure C++20, zero SFML)   -> CityState, Constants.hpp, EventModels.hpp, Endings
+Data  (Embedded SQLite 3.54.1)  -> DatabaseManager + assets/sql/{schema,seed}.sql
+UI & Audio (SFML 3.1.0, 60 FPS) -> Game*.cpp, Layout.hpp, UIWidgets, AssetManager, AudioManager
+```
 
----
+Because `CityState` and `DatabaseManager` have no SFML dependency, both automated test tools (`SeedCheck.exe` and `SimBot.exe`) link the exact same rules code and run **10,000 full 12-month playthroughs in under a second** without opening a window.
 
-## Folder Layout
+<details>
+<summary><strong>Project Folder Layout</strong></summary>
 
 ```text
 Mayor Game/
-├── CMakeLists.txt             # Builds MayorsOffice, SeedCheck, and SimBot
-├── build.bat                  # Configure, compile, copy DLLs, and run tests
+├── CMakeLists.txt             # Builds MayorsOffice (GUI), SeedCheck, and SimBot
+├── build.bat                  # Configure, compile (-Wall -Wextra), copy DLLs, run tests
 ├── run.bat                    # Launches build\MayorsOffice.exe
 ├── run_tests.bat              # Runs SeedCheck.exe and SimBot.exe
 ├── include/                   # C++20 headers (.hpp)
-│   ├── Constants.hpp          # Game balance numbers, thresholds, and file paths
-│   ├── Endings.hpp            # Ending codes, headlines, and epilogue lookup
+│   ├── Constants.hpp          # Balance numbers, thresholds, audio defaults, file paths
+│   ├── Endings.hpp            # Ending codes, headlines, verdicts, and epilogues
 │   ├── EventModels.hpp        # Data structs, enums (ScreenState, EndingType), trimText
 │   ├── CityState.hpp          # Pure game rules (zero SFML headers)
-│   ├── DatabaseManager.hpp    # SQLite3 wrapper and prepared-statement queries
-│   ├── AssetManager.hpp       # Texture and serif font cache with fallbacks
-│   ├── AudioManager.hpp       # Looping OGG music fades, 8-channel SFX pool, mute
-│   ├── Layout.hpp             # Named 1280x720 screen rectangles and button positions
+│   ├── DatabaseManager.hpp    # SQLite3 wrapper and prepared-statement queries (SqlQuery RAII)
+│   ├── AssetManager.hpp       # Texture cache (setSmooth(false)), dual fonts, fallbacks
+│   ├── AudioManager.hpp       # Streaming OGG music fades, 8-channel SFX pool, mute
+│   ├── Layout.hpp             # Named 1280x720 screen rectangles
 │   ├── UIWidgets.hpp          # Palette, text helpers, Button, ChoiceCard, StatBar, Hotspot
-│   └── Game.hpp               # Main game controller declaration
+│   └── Game.hpp               # Main controller declaration
 ├── src/                       # C++20 source files (.cpp)
-│   ├── main.cpp               # Windows High-DPI + working dir setup -> Game::run()
+│   ├── main.cpp               # High-DPI + working directory setup -> Game::run()
 │   ├── CityState.cpp          # Choice gating, clamping, tax/upkeep math, 8 ending checks
-│   ├── DatabaseManager.cpp    # Schema/seed init, SqlQuery RAII, save/load, news, archives
-│   ├── Endings.cpp            # All 8 ending titles and epilogue stories
-│   ├── AssetManager.cpp       # Pixel-art texture loader, font loader, fallback generator
-│   ├── AudioManager.cpp       # Fade-out -> swap -> fade-in music controller and SFX
-│   ├── UIWidgets.cpp          # Text helpers, buttons, choice cards, stat bars, hotspots
+│   ├── DatabaseManager.cpp    # Schema/seed init, UPSERT saves, news, chart history, archives
+│   ├── Endings.cpp            # All 8 ending titles, captions, and stories
+│   ├── AssetManager.cpp       # Texture & font loading with procedural fallback boxes
+│   ├── AudioManager.cpp       # Fade-out -> swap -> fade-in music and per-SFX scaling
+│   ├── UIWidgets.cpp          # Wrapping, fitting, currency helpers, widgets
 │   ├── Game.cpp               # Window setup, 60 FPS loop, update(), gameplay actions
 │   ├── GameInput.cpp          # Mouse and keyboard routing for every screen and modal
-│   ├── GameRender.cpp         # Main menu, HUD, office desk, monthly popup, tutorial, phone call
-│   └── GameRenderOverlays.cpp # Broadsheet newspaper, special-edition ending + chart, archives
+│   ├── GameRender.cpp         # Main menu, HUD, office desk, summary popup, tutorial, call screen
+│   └── GameRenderOverlays.cpp # Newspaper, special-edition ending + chart, archives
 ├── tests/
-│   ├── seed_check.cpp         # Validates all 48 events, 152 choices, urgent calls, story chains, desk actions, and soft-lock safety
-│   └── sim_bot.cpp            # Simulates 10,000 terms to verify all 8 endings and balance
+│   ├── seed_check.cpp         # Validates all 48 events, 152 choices, story chains, and DB migration
+│   └── sim_bot.cpp            # 10,000-run balance simulator across all 8 endings
 ├── third_party/
-│   ├── sqlite3.c / .h         # Embedded SQLite 3.54.1 (compiled straight into the .exe)
+│   ├── sqlite3.c / .h         # Embedded SQLite 3.54.1
 │   └── sfml-3.1.0/            # Local static SFML 3.1.0 SDK (git-ignored)
+├── docs/screenshots/          # Gameplay screenshots for README
 └── assets/
-    ├── sql/                   # schema.sql (7 tables) and seed.sql (48 events, 152 choices, 10 urgent calls, 4 rumors)
+    ├── sql/                   # schema.sql (7 tables) and seed.sql (48 events, 152 choices, 4 rumors)
     ├── fonts/                 # 3 editorial serif TrueType fonts (paired with Segoe UI sans-serif)
-    ├── textures/              # Normal & crisis office, idle/ringing phone, idle/breaking paper, 12 portraits, 6 UI icons/stamp, 8 ending photos
-    └── audio/                 # 8 OGG music tracks + 9 WAV sound effects
+    ├── textures/              # Normal/crisis office, idle/ringing phone, idle/breaking paper, 12 portraits, 6 UI icons/stamp, 8 ending photos
+    └── audio/                 # 8 OGG music tracks (-18 LUFS) + 9 WAV sound effects
 ```
+
+</details>
 
 ---
 
 ## Build, Run & Test
 
 ### Prerequisites
-- **C++20 compiler:** MSYS2 UCRT64 GCC (`C:\msys64\ucrt64\bin`) on Windows (or GCC/Clang/MSVC elsewhere)
-- **CMake 3.16+** and **Ninja**
+- **Windows:** MSYS2 UCRT64 GCC (`C:\msys64\ucrt64\bin`), CMake 3.16+, and Ninja
 - **SFML 3.1.0** static libraries in `third_party/sfml-3.1.0/`
-- **SQLite 3.54.1:** Bundled in `third_party/sqlite3.c` and `sqlite3.h` (no external server needed)
+- **SQLite 3.54.1** is already bundled in `third_party/sqlite3.c`
 
-### 1. Build and Verify
-Run `build.bat` inside `Mayor Game/`:
+### Commands
 
 ```powershell
+# 1. Configure, build (0 warnings with -Wall -Wextra), copy DLLs/assets, and run both test suites
 cmd /c build.bat
-```
 
-This configures CMake + Ninja in Release mode with `-Wall -Wextra`, builds `MayorsOffice.exe`, `SeedCheck.exe`, and `SimBot.exe` in `build/`, copies runtime DLLs and `assets/`, and runs both test tools.
+# 2. Launch the game
+cmd /c run.bat
 
-### 2. Play
-Run `run.bat` (or `build\MayorsOffice.exe`).
-
-- **Reset saves:** Delete `build\mayors_office.db`. On next launch, the game recreates a fresh database from `assets/sql/schema.sql` and `assets/sql/seed.sql`.
-- **Share a playable copy:** Zip `build/` (`MayorsOffice.exe`, the `.dll` files, and `build/assets/`, without `mayors_office.db`). Recipients can unzip and run `MayorsOffice.exe` directly.
-
-### 3. Run Tests Alone
-Run `run_tests.bat`, or from PowerShell:
-
-```powershell
+# 3. Run automated validators on their own
 & ".\build\SeedCheck.exe" --no-pause
 & ".\build\SimBot.exe" --no-pause
 ```
+
+- **Reset saves:** Delete `build\mayors_office.db`. On next launch, the game rebuilds a fresh database from `assets/sql/schema.sql` and `assets/sql/seed.sql`.
+- **More docs:** See the [GitHub Wiki](https://github.com/Ahmed-Asif1/mayors-office-sim/wiki) for the Player Guide, Architecture breakdown, Modding Guide, and FAQ.
+
+---
+
+## Course Info
+
+| Field | Details |
+| :--- | :--- |
+| **Author** | Muhammad Ahmed (`CMS 588722`, `BSCS16-B`) |
+| **Course** | Fundamentals of Computer Programming (CS-110), NUST |
+| **Stack** | C++20 · SFML 3.1.0 · Embedded SQLite 3.54.1 · CMake + Ninja |

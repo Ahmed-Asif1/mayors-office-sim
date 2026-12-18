@@ -191,7 +191,7 @@ void Game::renderEndingScreen() {
         drawDoubleFrame(Layout::ENDING_PHOTO, sf::Color(28, 24, 20), COLOR_INK_RULE, sf::Color(168, 148, 112), 2.0f, 3.0f);
         drawFittedSprite(window_, assets_.getTexture(photoKey), Layout::ENDING_PHOTO, 4.0f);
         drawCenteredText(window_, info.photoCaption, italic, 11, COLOR_INK_MUTED,
-                         Layout::ENDING_PHOTO.position.x + Layout::ENDING_PHOTO.size.x * 0.5f, 287.0f, 232.0f);
+                         Layout::ENDING_PHOTO.position.x + Layout::ENDING_PHOTO.size.x * 0.5f, 281.0f, 224.0f);
     } else {
         drawWrappedText(window_, leadStory, font, 16, COLOR_INK, 148.0f, 162.0f, 596.0f, 1.24f);
     }
@@ -409,7 +409,7 @@ void Game::renderArchivesView() {
             drawPanel(window_, sf::FloatRect({Layout::ARCHIVES_ROW_X, curY}, {Layout::ARCHIVES_ROW_W, Layout::ARCHIVES_ROW_H}),
                       COLOR_PAPER_ALT, sf::Color(128, 110, 82, 255), 1.0f);
 
-            const string title = "#" + to_string(r.runId) + " · " + formatMayorTitle(r.mayorName) + " — " + r.endingTitle;
+            const string title = "#" + to_string(r.runId) + " · " + formatMayorTitle(r.mayorName) + ": " + r.endingTitle;
             drawText(window_, title, uiBold, 15, COLOR_RED, 148.0f, curY + 10.0f, 868.0f);
 
             const string stats = "Term: " + to_string(r.monthsSurvived) + "/" + to_string(Constants::MAX_MONTHS) + " Mo"

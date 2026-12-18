@@ -93,8 +93,8 @@ namespace Layout {
     // Ending screen
     constexpr sf::FloatRect ENDING_SHEET({120.0f, 28.0f}, {1040.0f, 664.0f});
     constexpr sf::FloatRect ENDING_BANNER({148.0f, 74.0f}, {984.0f, 26.0f});
-    constexpr sf::FloatRect ENDING_PHOTO({524.0f, 160.0f}, {220.0f, 124.0f});
-    constexpr sf::FloatRect ENDING_CHART({148.0f, 304.0f}, {596.0f, 162.0f});
+    constexpr sf::FloatRect ENDING_PHOTO({528.0f, 158.0f}, {216.0f, 118.0f});
+    constexpr sf::FloatRect ENDING_CHART({148.0f, 306.0f}, {596.0f, 160.0f});
     constexpr sf::FloatRect ENDING_AUDIT_BOX({772.0f, 162.0f}, {360.0f, 450.0f});
     constexpr sf::FloatRect ENDING_HEAT_BOX({788.0f, 404.0f}, {328.0f, 192.0f});
     constexpr sf::FloatRect ENDING_HEAT_BAR({808.0f, 476.0f}, {288.0f, 16.0f});
