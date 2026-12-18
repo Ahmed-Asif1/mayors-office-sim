@@ -230,13 +230,17 @@ int main(int argc, char* argv[]) {
             }
             return false;
         };
-        if (!top2Contains(3, {"eastside_heated"}, 304) ||
+        // Verify Month 2 reaches Don Moretti (205), Month 3 reaches 302/303/304, Month 5 reaches 504, Month 11 reaches 1103
+        if (!top2Contains(2, {"bought_press"}, 205) ||
+            !top2Contains(3, {"eastside_heated"}, 304) ||
             !top2Contains(3, {"slumlord_bribe"}, 302) ||
-            !top2Contains(3, {}, 303)) {
-            cerr << "[FAIL] Month 3 branching shadow detected (302, 303, and 304 must each be reachable in top 2).\n";
+            !top2Contains(3, {}, 303) ||
+            !top2Contains(5, {"union_ally"}, 504) ||
+            !top2Contains(11, {"mob_warehouses"}, 1103)) {
+            cerr << "[FAIL] Branching shadow detected (205, 302, 303, 304, 504, and 1103 must each be reachable in top 2).\n";
             ++failures;
         } else {
-            cout << "[PASS] Month 3 branches (302 Judge, 303 Casino, 304 Council Speaker) all reachable.\n";
+            cout << "[PASS] Key story branches (205 Mob Boss, 302-304, 504 Council, 1103 Pier Seven) all reachable.\n";
         }
 
         // Rule 8: Unit tests for Desk Actions (3-month cooldown), Urgent Timeout, and Crisis State

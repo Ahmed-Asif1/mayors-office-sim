@@ -50,7 +50,7 @@ namespace Constants {
     constexpr int DESK_ACTION_COOLDOWN_MONTHS = 3;
     constexpr int RALLY_COST                  = 15000;
     constexpr int RALLY_POPULARITY_GAIN       = 6;
-    constexpr int DEAL_PERSONAL_GAIN          = 14000;
+    constexpr int DEAL_PERSONAL_GAIN          = 12000;
     constexpr int DEAL_HEAT_GAIN              = 10;
     constexpr int DEAL_POPULARITY_PENALTY     = -3;
     constexpr int DESK_ACTION_LOG_EVENT_ID    = 0;

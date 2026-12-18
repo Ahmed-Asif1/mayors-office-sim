@@ -16,7 +16,7 @@ A 12-month city-management and political choice game written in **C++20** using 
 
 ## Overview
 
-You play as the newly elected Mayor for a **12-month term**. Each month, two callers ring your desk phone (the City Treasurer, Police Chief, Council Speaker, Federal Prosecutor, union leaders, journalists, judges, and local fixers). Every choice you sign changes the city's books, sets flags that unlock or block later events across **46 events and 146 choices** (including **9 timed 15-second Urgent crisis calls**), and prints a front-page story in *The Metropolitan Chronicle*.
+You play as the newly elected Mayor for a **12-month term**. Each month, two callers ring your desk phone (the City Treasurer, Police Chief, Council Speaker, Federal Prosecutor, real-estate developer Victor Vance, Don Moretti, union leaders, journalists, judges, and civic activists). Every choice you sign changes the city's books, sets flags that unlock or block later events across **48 events and 152 choices** (including **10 timed 15-second Urgent crisis calls**), and prints a front-page story in *The Metropolitan Chronicle*.
 
 ### The Four Stats
 
@@ -30,7 +30,7 @@ You play as the newly elected Mayor for a **12-month term**. Each month, two cal
 - **3 Saves (`Save 1`–`Save 3`):** Compact Main Menu card showing the pixel-art office around the edges, with clear **`Resume`** + **`New Game`** (with inline click-again overwrite confirmation) or **`Play`** on empty saves, plus automatic saving after every choice, desk action, and month.
 - **3-Icon Visual How to Play:** Opens automatically on a brand-new save and can be reopened anytime from the Main Menu or `?` in the HUD.
 - **5-Level Tax Slider:** Pick from `Very Low` to `Austerity` to trade monthly tax revenue against monthly Approval changes.
-- **Rare Strategic Desk Actions (3-Month Cooldown):** Choose between **Public Rally** (`-$15,000` Treasury → `+6%` Approval) or **Backroom Deal** (`+$14,000` Personal Cash → `+10` hidden Heat, `-3%` Approval) once every 3 months.
+- **Rare Strategic Desk Actions (3-Month Cooldown):** Choose between **Public Rally** (`-$15,000` Treasury → `+6%` Approval) or **Backroom Deal** (`+$12,000` Personal Cash → `+10` hidden Heat, `-3%` Approval) once every 3 months.
 - **Timed Urgent Crisis Calls & Tactile Feedback:** High-stakes calls ring with a live **15-second countdown bar** (stalling costs `-5%` Approval), typewriter caller quotes, sliding caller portraits with overlapping nameplates, icon-pill choice cards, red **`SIGNED`** stamp feedback, smooth rolling HUD numbers, floating stat delta popups, and subtle screen shake.
 - **Uncluttered Desk & Graceful Blind Mode (`H`):** **Emergency Bond** and **Flee Country** stay hidden until unlocked. Turning on Blind Mode omits choice stat pills completely and centers choice text cleanly.
 - **Broadsheet Newspaper & Special-Edition Endings:** Framed articles with color-coded stat impacts, a live City Hall summary strip, outcome-colored ending banners, a visual Corruption Heat meter (with an 85% raid threshold mark), a 12-month Approval/Treasury chart, and a persistent **Past Terms Archive**.
@@ -117,16 +117,16 @@ Mayor Game/
 │   ├── GameRender.cpp         # Main menu, HUD, office desk, monthly popup, tutorial, phone call
 │   └── GameRenderOverlays.cpp # Broadsheet newspaper, special-edition ending + chart, archives
 ├── tests/
-│   ├── seed_check.cpp         # Validates all 46 events, 146 choices, urgent calls, desk actions, and soft-lock safety
+│   ├── seed_check.cpp         # Validates all 48 events, 152 choices, urgent calls, story chains, desk actions, and soft-lock safety
 │   └── sim_bot.cpp            # Simulates 10,000 terms to verify all 8 endings and balance
 ├── third_party/
 │   ├── sqlite3.c / .h         # Embedded SQLite 3.54.1 (compiled straight into the .exe)
 │   └── sfml-3.1.0/            # Local static SFML 3.1.0 SDK (git-ignored)
 └── assets/
-    ├── sql/                   # schema.sql (7 tables) and seed.sql (46 events, 146 choices, 4 rumors)
+    ├── sql/                   # schema.sql (7 tables) and seed.sql (48 events, 152 choices, 10 urgent calls, 4 rumors)
     ├── fonts/                 # 3 editorial serif TrueType fonts (paired with Segoe UI sans-serif)
-    ├── textures/              # Normal & crisis office, idle & ringing phone, 11 portraits, 6 UI icons/stamp, 8 ending photos
-    └── audio/                 # 5 OGG music tracks + 7 WAV sound effects
+    ├── textures/              # Normal & crisis office, idle/ringing phone, idle/breaking paper, 12 portraits, 6 UI icons/stamp, 8 ending photos
+    └── audio/                 # 8 OGG music tracks + 9 WAV sound effects
 ```
 
 ---

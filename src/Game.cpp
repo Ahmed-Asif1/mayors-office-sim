@@ -30,6 +30,7 @@ Game::Game()
     assets_.getTexture("phone_idle");
     assets_.getTexture("phone_ringing");
     assets_.getTexture("newspaper_idle");
+    assets_.getTexture("newspaper_breaking");
     assets_.getTexture("mayor");
     assets_.getTexture("icon_approval");
     assets_.getTexture("icon_treasury");
@@ -425,6 +426,7 @@ void Game::updateOfficeHub() {
     phoneHotspot_.caption = hasCallsLeft ? "Answer Phone (P)" : "Calls Done";
     phoneHotspot_.hovered = hasCallsLeft && phoneHotspot_.contains(mouseWorldPos_);
 
+    newsHotspot_.spriteKey   = breakingNewsBadge_ ? "newspaper_breaking" : "newspaper_idle";
     newsHotspot_.glowing     = newsBadge_;
     newsHotspot_.showBadge   = newsBadge_;
     newsHotspot_.urgentBadge = breakingNewsBadge_;
@@ -434,11 +436,13 @@ void Game::updateOfficeHub() {
 
     // Rare strategic desk actions (3-month cooldown)
     btnDeskRally_.enabled = city_.canPerformPublicRally();
-    btnDeskRally_.label   = "Public Rally  (-$15k · +6%)";
+    btnDeskRally_.label   = "Public Rally  (-$" + to_string(Constants::RALLY_COST / 1000)
+                          + "k · +" + to_string(Constants::RALLY_POPULARITY_GAIN) + "%)";
     btnDeskRally_.updateHover(mouseWorldPos_);
 
     btnDeskDeal_.enabled = city_.canPerformBackroomDeal();
-    btnDeskDeal_.label   = "Backroom Deal (+$14k · -3%)";
+    btnDeskDeal_.label   = "Backroom Deal (+$" + to_string(Constants::DEAL_PERSONAL_GAIN / 1000)
+                         + "k · " + to_string(Constants::DEAL_POPULARITY_PENALTY) + "%)";
     btnDeskDeal_.updateHover(mouseWorldPos_);
 
     btnAdvanceMonth_.enabled       = !hasCallsLeft;

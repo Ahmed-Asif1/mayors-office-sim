@@ -1,11 +1,11 @@
 BEGIN TRANSACTION;
 
 -- ============================================================================
--- EVENTS (46 Events across 12 Months: 26 Core + 20 Chained / Urgent Arcs)
+-- EVENTS (48 Events across 12 Months: 26 Core + 22 Chained / Urgent Arcs)
 -- Naming convention: event_id = month * 100 + sequence_order
 -- Portrait keys:
 --   Core: treasurer, secretary, police_chief, activist, mayor
---   Expansion: judge, union_boss, editor, mob_boss, council_speaker, prosecutor
+--   Expansion: judge, union_boss, editor, mob_boss, council_speaker, prosecutor, developer
 -- is_urgent: 1 marks a 15-second timed crisis call
 -- ============================================================================
 
@@ -31,9 +31,9 @@ INSERT INTO events (event_id, month, sequence_order, speaker_name, portrait_key,
 (204, 2, 3, 'City Treasurer', 'treasurer',
  'Our bond auction closes at four. Wall Street offered a private kickback if we take their high-fee bid.',
  NULL, NULL, 0),
-(205, 2, 4, 'Don Moretti', 'mob_boss',
- 'Look kindly on my riverfront haulers, Mayor. I''ll keep job sites quiet and drop cash on your desk.',
- NULL, NULL, 0),
+(205, 2, 1, 'Don Moretti', 'mob_boss',
+ 'Heard you hosted a private gala last month, Mayor. Look kindly on my riverfront haulers and cash stays on your desk.',
+ 'bought_press', 'honest_roads', 0),
 
 -- MONTH 3 (Dock Thefts + Landlord Lawsuit / Council Budget Showdown + Casino Rezoning)
 (301, 3, 1, 'Police Chief', 'police_chief',
@@ -45,8 +45,8 @@ INSERT INTO events (event_id, month, sequence_order, speaker_name, portrait_key,
 (304, 3, 2, 'Council Speaker', 'council_speaker',
  'The Council floor is deadlocked on emergency transit funds! Roll call closes in minutes. What is your order?',
  'eastside_heated', 'slumlord_bribe', 1),
-(303, 3, 3, 'Secretary', 'secretary',
- 'A developer wants Riverside Park rezoned for a luxury casino. Their lobbyist left a fat retainer on my desk.',
+(303, 3, 3, 'Victor Vance', 'developer',
+ 'I want Riverside Park rezoned for a luxury casino, Mayor. Sign the variance and my retainer is already on your desk.',
  NULL, NULL, 0),
 
 -- MONTH 4 (Sunshine Subpoena vs Open-Press Audit + Reservoir + Traffic)
@@ -63,10 +63,13 @@ INSERT INTO events (event_id, month, sequence_order, speaker_name, portrait_key,
  'Downtown shops are furious about gridlock. Upgrade traffic signals, sell curb permits, or stagger city shifts?',
  NULL, NULL, 0),
 
--- MONTH 5 (Clean Water Settlement Callback + Sanitation Strike + Summer Harbor Festival)
+-- MONTH 5 (Clean Water / Union Wage Showdown + Sanitation Strike + Summer Harbor Festival)
 (500, 5, 1, 'City Treasurer', 'treasurer',
  'That factory lawsuit paid off with a fat settlement. Now a bottler wants cheap South Ward water rights.',
  'clean_water', NULL, 0),
+(504, 5, 1, 'Council Speaker', 'council_speaker',
+ 'Your apprentice corps is popular, Mayor, but big contractors threaten to walk off the Civic Center unless we cut union pay.',
+ 'union_ally', 'clean_water', 0),
 (501, 5, 2, 'Labor Union Boss', 'union_boss',
  'Sanitation crews parked garbage trucks across Broadway. They want safe hydraulic lifts before July heat hits.',
  NULL, NULL, 0),
@@ -81,8 +84,8 @@ INSERT INTO events (event_id, month, sequence_order, speaker_name, portrait_key,
 (605, 6, 1, 'Federal Prosecutor', 'prosecutor',
  'A ward aide just flipped on your March budget sweetener! Hand over Council records now, or face a subpoena.',
  'council_bribed', NULL, 1),
-(602, 6, 2, 'City Treasurer', 'treasurer',
- 'Three big developers owe months of overdue taxes. Their lawyers are downstairs asking for quiet waivers.',
+(602, 6, 2, 'Victor Vance', 'developer',
+ 'Three of my towers owe months of overdue taxes, Mayor. Sign a quiet penalty waiver and we''ll keep cranes moving.',
  NULL, NULL, 0),
 (603, 6, 3, 'Community Activist', 'activist',
  'This heatwave is frying the South Ward grid right now! Clinics need generators while factories demand power.',
@@ -126,8 +129,8 @@ INSERT INTO events (event_id, month, sequence_order, speaker_name, portrait_key,
 (901, 9, 1, 'Federal Prosecutor', 'prosecutor',
  'We have wiretaps linking City Hall phones to that Pier Four leak! Accept a court monitor right now, or fight us.',
  'tipped_smugglers', NULL, 1),
-(902, 9, 2, 'City Treasurer', 'treasurer',
- 'A logistics giant wants city land for a freight hub. They''ll pay top dollar if we skip clean-air hearings.',
+(902, 9, 2, 'Victor Vance', 'developer',
+ 'My logistics group wants city land for a freight hub. Skip clean-air hearings and we pay top dollar tonight.',
  NULL, NULL, 0),
 (903, 9, 3, 'Police Chief', 'police_chief',
  'Storm surges just flooded the subway at rush hour! Riders are trapped and engineers need heavy pumps now.',
@@ -147,10 +150,13 @@ INSERT INTO events (event_id, month, sequence_order, speaker_name, portrait_key,
  'Funny how concrete trucks keep stalling near your rallies, Mayor. Ready to talk asphalt before November?',
  'mob_refused', NULL, 0),
 
--- MONTH 11 (Salvage Subway Pumps Failure + Civic Square Protests + Grand Hotel Gala)
+-- MONTH 11 (Salvage Pumps / Pier Seven Federal Seizure + Civic Square Protests + Grand Hotel Gala)
 (1100, 11, 1, 'Labor Union Boss', 'union_boss',
  'Those painted-over scrap subway pumps you bought burned out in the freeze. Ten thousand commuters are stranded.',
  'salvage_pumps', NULL, 0),
+(1103, 11, 1, 'Federal Prosecutor', 'prosecutor',
+ 'Customs just seized a Moretti shipping container at Pier Seven with your signature on the lease! Flip on him now, or face indictment.',
+ 'mob_warehouses', 'salvage_pumps', 1),
 (1101, 11, 2, 'Police Chief', 'police_chief',
  'Three thousand protesters just packed Civic Square! News choppers are live overhead. Give us your order now!',
  NULL, NULL, 1),
@@ -173,7 +179,7 @@ INSERT INTO events (event_id, month, sequence_order, speaker_name, portrait_key,
  NULL, NULL, 0);
 
 -- ============================================================================
--- CHOICES (3 to 4 choices per event = 146 choices across 46 events)
+-- CHOICES (3 to 4 choices per event = 152 choices across 48 events)
 -- Rules enforced by SeedCheck:
 -- 1. choice_id = event_id * 10 + choice_number
 -- 2. Narrative wording only in choice_text (NO digits, $, %, or [Requires tags)
@@ -709,7 +715,29 @@ INSERT INTO choices (choice_id, event_id, choice_text, min_popularity, min_reser
  'Auditors spotted an unexplained broker payout wired off the federal transit check.'),
 (8053, 805, 'Return disputed lines calmly', 0, 0, 1, 4000, 0, -2, NULL,
  'TREASURY SETTLES FEDERAL GRANT LINES',
- 'Clerks trimmed disputed invoices and closed the federal review without drama.');
+ 'Clerks trimmed disputed invoices and closed the federal review without drama.'),
+
+-- Event 504: Civic Center Union Wage Showdown (Callback: union_ally)
+(5041, 504, 'Defend union wages, cover gap', 0, 20000, 8, -20000, 0, -4, 'labor_champion',
+ 'MAYOR BACKS CIVIC CENTER CREWS',
+ 'City Hall covered overtime guarantees so union trades stayed on the Civic Center build.'),
+(5042, 504, 'Cut wages for developer rebate', 0, 0, -7, 12000, 14000, 12, 'union_betrayed',
+ 'TRADES WALK OUT AFTER WAGE CUT',
+ 'Union halls picketed City Hall after builders won a quiet payroll rollback.'),
+(5043, 504, 'Mediate phased bonus split', 0, 0, 2, 3000, 0, 0, NULL,
+ 'CITY BROKERS CIVIC CENTER TRUCE',
+ 'Contractors and trades signed a phased completion bonus with no extra tax burden.'),
+
+-- Event 1103: Pier Seven Federal Container Seizure (Callback: mob_warehouses, Urgent)
+(11031, 1103, 'Hand over Moretti pier ledgers', 0, 0, 5, -15000, -10000, -18, 'flipped_on_mob',
+ 'MAYOR COOPERATES IN PIER SEVEN PROBE',
+ 'City Hall turned over signed port manifests as federal marshals locked down Pier Seven.'),
+(11032, 1103, 'Deny everything, shred dock copy', 0, 0, -8, -10000, 15000, 18, 'pier_obstructed',
+ 'FEDERAL AGENTS SUBPOENA PORT OFFICE',
+ 'Prosecutors widened the Pier Seven racketeering case after dock records went missing.'),
+(11033, 1103, 'Blame port clerk, hold comment', 0, 0, -3, 3500, 0, 5, NULL,
+ 'CITY HALL BLAMES PIER PAPERWORK',
+ 'Aides pointed to clerical sign-offs while federal agents sealed two riverfront bays.');
 
 -- ============================================================================
 -- RUMORS (Hidden Corruption Heat Feedback Channel - Spec v2 Section 4.5 & 7)
