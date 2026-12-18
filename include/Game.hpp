@@ -36,6 +36,16 @@ private:
     static constexpr int NEWS_PER_PAGE = 3;
     static constexpr int RUNS_PER_PAGE = 6;
 
+    // One rising stat delta badge displayed briefly under the HUD after a decision or action.
+    struct FloatingPopup {
+        std::string text;
+        std::string iconKey;
+        float x = 0.0f;
+        float y = 0.0f;
+        float age = 0.0f;
+        sf::Color color;
+    };
+
     // Window setup and main loop (src/Game.cpp)
     void createWindow(bool fullscreen);
     void toggleFullscreen();
@@ -44,7 +54,11 @@ private:
     void update(float dt);
     void updateMainMenu();
     void updateOfficeHub();
+    void updateDialogue(float dt);
     void updateArchives();
+    void syncDisplayStatsImmediate();
+    void spawnStatPopups(int deltaPop, int deltaReserves, int deltaPersonal);
+    void triggerScreenShake(float magnitude, float duration);
 
     // Input handling (src/GameInput.cpp)
     void handleEvents();
@@ -69,6 +83,7 @@ private:
                          sf::Color innerCol, float outerThickness = 3.0f, float inset = 8.0f);
     void renderMainMenu();
     void renderHud();
+    void renderFloatingPopups();
     void renderOfficeHub();
     void renderMonthlyStatementModal();
     void renderTutorialModal();
@@ -83,6 +98,7 @@ private:
 
     // Gameplay actions and screen transitions (src/Game.cpp)
     void refreshSlotSummaries();
+    void refreshNextCallUrgency();
     void openNewspaper();
     void openArchives();
     void returnToMainMenu();
@@ -90,14 +106,20 @@ private:
     void continueTerm();
     void buildMonthQueueIfNeeded();
     void openNextTelephoneEvent();
+    void beginChoiceStamp(size_t choiceIdx);
+    void commitStampedChoice();
     void onChoiceSelected(const ChoiceData& choice);
+    void onUrgentCallTimedOut();
     void checkAndLogHeatRumors();
     void onAdvanceMonthClicked();
+    void onPublicRallyClicked();
+    void onBackroomDealClicked();
     void onEmergencyBondClicked();
     void onFleeClicked();
     void triggerEnding(EndingType ending, int monthsSurvived);
     void updateMusicForState();
     void rebuildArchivesDeleteButtons();
+    bool isTypewriterFinished() const;
     int targetEventsForCurrentQueue() const;
     bool hasPendingCalls() const;
     int maxNewspaperPage() const;
@@ -106,6 +128,7 @@ private:
     // Core SFML window, asset/audio loaders, SQLite DB, and active term state
     ScreenState screen_ = ScreenState::MAIN_MENU;
     sf::RenderWindow window_;
+    sf::View baseView_;
     bool isFullscreen_ = false;
     sf::Vector2u lastWindowSize_{0, 0};
     AssetManager assets_;
@@ -121,16 +144,18 @@ private:
     std::vector<RunRecord> pastRunsCache_;
     bool newsBadge_ = false;
     bool breakingNewsBadge_ = false;
+    bool nextCallIsUrgent_ = false;
     EndingType ending_ = EndingType::NONE;
     int endingMonthsSurvived_ = 0;
 
-    // Save slot picker (slots 1-3) and 5 tax rate buttons
+    // Save slot picker (Saves 1-3) and 5 tax rate buttons
     int selectedSlotId_ = 1;
+    bool confirmOverwriteMenu_ = false;
     std::array<SaveSlotSummary, 3> slotSummaries_;
     std::array<sf::FloatRect, 3> slotCardBounds_;
     std::array<sf::FloatRect, Constants::NUM_TAX_RATES> taxNotchBounds_;
 
-    // Animation timer, mouse position in 1280x720 coordinates, and UI flags
+    // Animation timers, HUD smoothing, floating popups, screen shake, and dialogue pacing
     sf::Clock animClock_;
     float elapsedSeconds_ = 0.0f;
     sf::Vector2f mouseWorldPos_{0.0f, 0.0f};
@@ -141,6 +166,22 @@ private:
     bool hideChoiceEffects_ = false;
     bool showTutorial_ = false;
 
+    float displayApproval_ = static_cast<float>(Constants::START_POPULARITY);
+    float displayTreasury_ = static_cast<float>(Constants::START_RESERVES);
+    float displayPersonal_ = static_cast<float>(Constants::START_PERSONAL);
+    std::vector<FloatingPopup> popups_;
+
+    float shakeTimer_ = 0.0f;
+    float shakeDuration_ = 0.0f;
+    float shakeMagnitude_ = 0.0f;
+
+    float dialogueOpenTimer_ = 0.0f;
+    sf::String wrappedDialogueText_;
+    float typewriterChars_ = 0.0f;
+    float urgentTimer_ = 0.0f;
+    std::optional<size_t> stampedChoiceIdx_;
+    float stampTimer_ = 0.0f;
+
     // Main menu buttons
     UIWidgets::Button btnNewTerm_;
     UIWidgets::Button btnContinue_;
@@ -149,9 +190,11 @@ private:
     UIWidgets::Button btnArchives_;
     UIWidgets::Button btnExit_;
 
-    // Office desk hotspots and bottom bar buttons
+    // Office desk hotspots and action buttons
     UIWidgets::Hotspot phoneHotspot_;
     UIWidgets::Hotspot newsHotspot_;
+    UIWidgets::Button btnDeskRally_;
+    UIWidgets::Button btnDeskDeal_;
     UIWidgets::Button btnAdvanceMonth_;
     UIWidgets::Button btnFlee_;
     UIWidgets::Button btnBond_;

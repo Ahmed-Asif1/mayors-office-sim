@@ -1,10 +1,11 @@
-// Window setup, 60 FPS game loop, per-frame UI state updates, and gameplay actions
-// (starting/resuming a term, answering calls, ending a month, triggering endings).
+// Window setup, 60 FPS game loop, per-frame UI/animation updates, and gameplay actions
+// (starting/resuming a term, answering calls, desk actions, ending a month, triggering endings).
 // Input handling is in src/GameInput.cpp; drawing is in GameRender.cpp & GameRenderOverlays.cpp.
 #include "Game.hpp"
 #include "Layout.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 using namespace std;
 
@@ -18,14 +19,24 @@ Game::Game()
         statusBanner_ = "Database warning: " + db_.lastError();
     }
 
-    // Preload fonts and desk textures so the first frame does not stutter.
+    // Preload dual fonts and key textures so the first frame never stutters.
+    assets_.getUiFont();
+    assets_.getUiBoldFont();
     assets_.getSerifFont();
     assets_.getSerifBoldFont();
     assets_.getSerifItalicFont();
     assets_.getTexture("office_bg");
+    assets_.getTexture("office_bg_crisis");
     assets_.getTexture("phone_idle");
+    assets_.getTexture("phone_ringing");
     assets_.getTexture("newspaper_idle");
     assets_.getTexture("mayor");
+    assets_.getTexture("icon_approval");
+    assets_.getTexture("icon_treasury");
+    assets_.getTexture("icon_personal");
+    assets_.getTexture("icon_heat");
+    assets_.getTexture("icon_lock");
+    assets_.getTexture("stamp_signed");
 
     applyWindowIcon();
 
@@ -41,40 +52,45 @@ Game::Game()
     }
     refreshSlotSummaries();
 
-    btnNewTerm_         = UIWidgets::Button(Layout::BTN_NEW_TERM, "BEGIN NEW TERM (SLOT 1)");
-    btnContinue_        = UIWidgets::Button(Layout::BTN_CONTINUE, "RESUME SAVED TERM (SLOT 1)", slotSummaries_[0].occupied);
-    btnHowToPlay_       = UIWidgets::Button(Layout::BTN_HOW_TO_PLAY, "HOW TO PLAY");
-    btnTogglePreview_   = UIWidgets::Button(Layout::BTN_TOGGLE_PREVIEW, "EFFECTS: ON");
-    btnArchives_        = UIWidgets::Button(Layout::BTN_ARCHIVES, "PAST TERMS");
-    btnExit_            = UIWidgets::Button(Layout::BTN_EXIT, "EXIT GAME");
-    btnDialoguePreview_ = UIWidgets::Button(Layout::BTN_DIALOGUE_PREVIEW, "EFFECTS: SHOWN", true, false, true);
+    btnNewTerm_         = UIWidgets::Button(Layout::BTN_PLAY_EMPTY, "Play");
+    btnContinue_        = UIWidgets::Button(Layout::BTN_CONTINUE, "Resume", slotSummaries_[0].occupied);
+    btnHowToPlay_       = UIWidgets::Button(Layout::BTN_HOW_TO_PLAY, "How to Play");
+    btnTogglePreview_   = UIWidgets::Button(Layout::BTN_TOGGLE_PREVIEW, "Blind Mode: Off");
+    btnArchives_        = UIWidgets::Button(Layout::BTN_ARCHIVES, "Archives");
+    btnExit_            = UIWidgets::Button(Layout::BTN_EXIT, "Quit");
+    btnDialoguePreview_ = UIWidgets::Button(Layout::BTN_DIALOGUE_PREVIEW, "Blind Mode: Off", true, false, true);
 
     phoneHotspot_ = UIWidgets::Hotspot(
         sf::FloatRect({Constants::PHONE_HOTSPOT_X, Constants::PHONE_HOTSPOT_Y},
                       {Constants::PHONE_HOTSPOT_W, Constants::PHONE_HOTSPOT_H}),
-        "phone_idle", "TELEPHONE"
+        "phone_idle", "Telephone"
     );
     newsHotspot_ = UIWidgets::Hotspot(
         sf::FloatRect({Constants::NEWS_HOTSPOT_X, Constants::NEWS_HOTSPOT_Y},
                       {Constants::NEWS_HOTSPOT_W, Constants::NEWS_HOTSPOT_H}),
-        "newspaper_idle", "NEWSPAPER"
+        "newspaper_idle", "Newspaper"
     );
 
-    btnAdvanceMonth_   = UIWidgets::Button(Layout::BTN_ADVANCE_MONTH, "ANSWER CALLS TO END MONTH", false);
-    btnFlee_           = UIWidgets::Button(
-        Layout::BTN_FLEE,
-        "FLEE COUNTRY (Needs " + UIWidgets::formatCurrency(Constants::FLEE_MIN_BALANCE) + " Personal)",
-        false, true
+    btnDeskRally_ = UIWidgets::Button(
+        Layout::BTN_DESK_RALLY,
+        "Public Rally  (-$15k · +6%)",
+        true, false, true
     );
-    btnBond_           = UIWidgets::Button(
-        Layout::BTN_BOND,
-        "EMERGENCY BOND (" + UIWidgets::formatCurrency(Constants::BOND_CASH_INJECTION, true) + ")",
-        false, true
+    btnDeskDeal_ = UIWidgets::Button(
+        Layout::BTN_DESK_DEAL,
+        "Backroom Deal (+$14k · -3%)",
+        true, true, true
     );
+
+    btnAdvanceMonth_   = UIWidgets::Button(Layout::BTN_ADVANCE_MONTH, "Answer Calls First", false);
+    btnFlee_           = UIWidgets::Button(Layout::BTN_FLEE, "Flee Country", false, true);
+    btnBond_           = UIWidgets::Button(Layout::BTN_BOND, "Emergency Bond (+$45k)", false, true);
     btnHubHelp_        = UIWidgets::Button(Layout::BTN_HUB_HELP, "?");
-    btnHubMenu_        = UIWidgets::Button(Layout::BTN_HUB_MENU, "SAVE & MENU");
-    btnCloseStatement_ = UIWidgets::Button(Layout::BTN_CLOSE_STATEMENT, "CONTINUE TO NEXT MONTH", true, false, true);
-    btnCloseTutorial_  = UIWidgets::Button(Layout::BTN_CLOSE_TUTORIAL, "GOT IT -- START TERM", true, false, true);
+    btnHubMenu_        = UIWidgets::Button(Layout::BTN_HUB_MENU, "Menu");
+    btnCloseStatement_ = UIWidgets::Button(Layout::BTN_CLOSE_STATEMENT, "Continue", true, false, true);
+    btnCloseStatement_.isReadyAction = true;
+    btnCloseTutorial_  = UIWidgets::Button(Layout::BTN_CLOSE_TUTORIAL, "Play", true, false, true);
+    btnCloseTutorial_.isReadyAction = true;
 
     for (size_t i = 0; i < Constants::NUM_TAX_RATES; ++i) {
         taxNotchBounds_[i] = sf::FloatRect(
@@ -83,26 +99,86 @@ Game::Game()
         );
     }
 
-    btnNewsPrev_       = UIWidgets::Button(Layout::BTN_NEWS_PREV, "< NEWER PAGE", true, false, true);
-    btnCloseNewspaper_ = UIWidgets::Button(Layout::BTN_NEWS_CLOSE, "CLOSE PAPER (ESC)", true, false, true);
-    btnNewsNext_       = UIWidgets::Button(Layout::BTN_NEWS_NEXT, "OLDER PAGE >", true, false, true);
+    btnNewsPrev_       = UIWidgets::Button(Layout::BTN_NEWS_PREV, "< Newer", true, false, true);
+    btnCloseNewspaper_ = UIWidgets::Button(Layout::BTN_NEWS_CLOSE, "Close Paper (Esc)", true, false, true);
+    btnNewsNext_       = UIWidgets::Button(Layout::BTN_NEWS_NEXT, "Older >", true, false, true);
 
-    btnEndingMenu_     = UIWidgets::Button(Layout::BTN_ENDING_MENU, "RETURN TO MAIN MENU", true, false, true);
-    btnEndingArchives_ = UIWidgets::Button(Layout::BTN_ENDING_ARCHIVES, "VIEW PAST TERMS", true, false, true);
+    btnEndingMenu_     = UIWidgets::Button(Layout::BTN_ENDING_MENU, "Main Menu", true, false, true);
+    btnEndingArchives_ = UIWidgets::Button(Layout::BTN_ENDING_ARCHIVES, "Past Terms", true, false, true);
 
-    btnArchivesPrev_   = UIWidgets::Button(Layout::BTN_ARCHIVES_PREV, "< NEWER PAGE", true, false, true);
-    btnArchivesClear_  = UIWidgets::Button(Layout::BTN_ARCHIVES_CLEAR, "CLEAR ALL HISTORY", true, true, false);
-    btnArchivesBack_   = UIWidgets::Button(Layout::BTN_ARCHIVES_BACK, "BACK TO MENU (ESC)", true, false, true);
-    btnArchivesNext_   = UIWidgets::Button(Layout::BTN_ARCHIVES_NEXT, "OLDER PAGE >", true, false, true);
+    btnArchivesPrev_   = UIWidgets::Button(Layout::BTN_ARCHIVES_PREV, "< Newer", true, false, true);
+    btnArchivesClear_  = UIWidgets::Button(Layout::BTN_ARCHIVES_CLEAR, "Clear All History", true, true, false);
+    btnArchivesBack_   = UIWidgets::Button(Layout::BTN_ARCHIVES_BACK, "Back to Menu", true, false, true);
+    btnArchivesNext_   = UIWidgets::Button(Layout::BTN_ARCHIVES_NEXT, "Older >", true, false, true);
 
     audio_.playMusic("menu_theme.ogg");
 }
 
-// Loads the 3 save slot previews shown on the Main Menu.
+// Loads the 3 save previews shown on the Main Menu.
 void Game::refreshSlotSummaries() {
     for (int i = 0; i < 3; ++i) {
         slotSummaries_[static_cast<size_t>(i)] = db_.getSaveSlotSummary(i + 1);
     }
+}
+
+// Checks whether the next waiting call in this month's queue is a timed Urgent call.
+void Game::refreshNextCallUrgency() {
+    nextCallIsUrgent_ = false;
+    if (!hasPendingCalls()) {
+        return;
+    }
+    const int nextEventId = city_.monthQueue[static_cast<size_t>(city_.eventsCompletedInMonth)];
+    if (optional<EventData> ev = db_.getEventById(nextEventId)) {
+        nextCallIsUrgent_ = ev->isUrgent;
+    }
+}
+
+// Snaps HUD rolling display numbers straight to real values (used on New Game / Resume).
+void Game::syncDisplayStatsImmediate() {
+    displayApproval_ = static_cast<float>(city_.popularity);
+    displayTreasury_ = static_cast<float>(city_.cityReserves);
+    displayPersonal_ = static_cast<float>(city_.personalBalance);
+    popups_.clear();
+}
+
+// Spawns rising color-coded stat delta badges underneath the corresponding HUD boxes.
+void Game::spawnStatPopups(int deltaPop, int deltaReserves, int deltaPersonal) {
+    if (deltaPop != 0) {
+        const bool pos = (deltaPop > 0);
+        FloatingPopup p;
+        p.text = (pos ? "+" : "") + to_string(deltaPop) + "%";
+        p.iconKey = "icon_approval";
+        p.x = Layout::HUD_APPROVAL_BOX.position.x + Layout::HUD_APPROVAL_BOX.size.x * 0.5f;
+        p.y = 82.0f;
+        p.color = pos ? UIWidgets::COLOR_HUD_GREEN : UIWidgets::COLOR_HUD_RED;
+        popups_.push_back(move(p));
+    }
+    if (deltaReserves != 0) {
+        const bool pos = (deltaReserves > 0);
+        FloatingPopup p;
+        p.text = UIWidgets::formatShortCurrencyDelta(deltaReserves);
+        p.iconKey = "icon_treasury";
+        p.x = Layout::HUD_TREASURY_BOX.position.x + Layout::HUD_TREASURY_BOX.size.x * 0.5f;
+        p.y = 82.0f;
+        p.color = pos ? UIWidgets::COLOR_HUD_GREEN : UIWidgets::COLOR_HUD_RED;
+        popups_.push_back(move(p));
+    }
+    if (deltaPersonal != 0) {
+        const bool pos = (deltaPersonal > 0);
+        FloatingPopup p;
+        p.text = UIWidgets::formatShortCurrencyDelta(deltaPersonal);
+        p.iconKey = "icon_personal";
+        p.x = Layout::HUD_PERSONAL_BOX.position.x + Layout::HUD_PERSONAL_BOX.size.x * 0.5f;
+        p.y = 82.0f;
+        p.color = pos ? UIWidgets::COLOR_HUD_AMBER : UIWidgets::COLOR_HUD_RED;
+        popups_.push_back(move(p));
+    }
+}
+
+void Game::triggerScreenShake(float magnitude, float duration) {
+    shakeMagnitude_ = max(shakeMagnitude_, magnitude);
+    shakeDuration_  = max(duration, 0.05f);
+    shakeTimer_     = shakeDuration_;
 }
 
 // Opens (or recreates) the SFML window in windowed or fullscreen mode and applies the 16:9 view.
@@ -144,7 +220,7 @@ void Game::applyWindowIcon() {
 void Game::toggleFullscreen() {
     createWindow(!isFullscreen_);
     applyWindowIcon();
-    mouseWorldPos_ = window_.mapPixelToCoords(sf::Mouse::getPosition(window_));
+    mouseWorldPos_ = window_.mapPixelToCoords(sf::Mouse::getPosition(window_), baseView_);
 }
 
 // Keeps the game fixed at 16:9 by shrinking the SFML viewport and adding black bars
@@ -166,35 +242,71 @@ void Game::applyLetterboxView(unsigned int windowWidth, unsigned int windowHeigh
         float posY  = 0.0f;
 
         if (windowRatio > targetRatio) {
-            // Window is wider than 16:9: shrink viewport width and center horizontally.
             sizeX = targetRatio / windowRatio;
             posX  = (1.0f - sizeX) * 0.5f;
         } else if (windowRatio < targetRatio) {
-            // Window is taller than 16:9: shrink viewport height and center vertically.
             sizeY = windowRatio / targetRatio;
             posY  = (1.0f - sizeY) * 0.5f;
         }
         view.setViewport(sf::FloatRect({posX, posY}, {sizeX, sizeY}));
     }
 
-    window_.setView(view);
+    baseView_ = view;
+    window_.setView(baseView_);
 }
 
 // Main 60 FPS loop: read input -> update state/animations -> draw frame.
 void Game::run() {
     sf::Clock frameClock;
     while (window_.isOpen()) {
-        const float dt = frameClock.restart().asSeconds();
+        const float dt = min(frameClock.restart().asSeconds(), 0.1f);
         handleEvents();
         update(dt);
         render();
     }
 }
 
-// Runs once every frame to advance animations/music fades and refresh button text and hover states.
+bool Game::isTypewriterFinished() const {
+    return typewriterChars_ >= static_cast<float>(wrappedDialogueText_.getSize());
+}
+
+// Runs once every frame to advance animations, rolling HUD numbers, popups, timers, and hover states.
 void Game::update(float dt) {
     elapsedSeconds_ = animClock_.getElapsedTime().asSeconds();
     audio_.update(dt);
+
+    // Smooth HUD bar & rolling number interpolation (~0.35s response)
+    const float lerpStep = min(1.0f, dt * 9.5f);
+    displayApproval_ += (static_cast<float>(city_.popularity)      - displayApproval_) * lerpStep;
+    displayTreasury_ += (static_cast<float>(city_.cityReserves)    - displayTreasury_) * lerpStep;
+    displayPersonal_ += (static_cast<float>(city_.personalBalance) - displayPersonal_) * lerpStep;
+    if (fabs(displayApproval_ - static_cast<float>(city_.popularity)) < 0.05f) {
+        displayApproval_ = static_cast<float>(city_.popularity);
+    }
+    if (fabs(displayTreasury_ - static_cast<float>(city_.cityReserves)) < 1.0f) {
+        displayTreasury_ = static_cast<float>(city_.cityReserves);
+    }
+    if (fabs(displayPersonal_ - static_cast<float>(city_.personalBalance)) < 1.0f) {
+        displayPersonal_ = static_cast<float>(city_.personalBalance);
+    }
+
+    // Advance floating HUD delta popups
+    for (FloatingPopup& p : popups_) {
+        p.age += dt;
+    }
+    popups_.erase(
+        remove_if(popups_.begin(), popups_.end(),
+                  [](const FloatingPopup& p) { return p.age >= Constants::POPUP_LIFETIME_SECONDS; }),
+        popups_.end()
+    );
+
+    // Decay screen shake
+    if (shakeTimer_ > 0.0f) {
+        shakeTimer_ = max(0.0f, shakeTimer_ - dt);
+        if (shakeTimer_ <= 0.0f) {
+            shakeMagnitude_ = 0.0f;
+        }
+    }
 
     switch (screen_) {
         case ScreenState::MAIN_MENU:
@@ -204,11 +316,7 @@ void Game::update(float dt) {
             updateOfficeHub();
             break;
         case ScreenState::EVENT_DIALOGUE:
-            for (UIWidgets::ChoiceCard& card : choiceCards_) {
-                card.hovered = card.enabled && card.contains(mouseWorldPos_);
-            }
-            btnDialoguePreview_.label = hideChoiceEffects_ ? "EFFECTS: HIDDEN" : "EFFECTS: SHOWN";
-            btnDialoguePreview_.updateHover(mouseWorldPos_);
+            updateDialogue(dt);
             break;
         case ScreenState::NEWSPAPER_VIEW: {
             const int maxPage = maxNewspaperPage();
@@ -230,30 +338,42 @@ void Game::update(float dt) {
     }
 }
 
-// Updates main menu button labels based on which save slot (1-3) is selected.
+// Updates main menu button labels and layout based on whether the selected save is occupied.
 void Game::updateMainMenu() {
     if (audio_.currentMusic() != "menu_theme.ogg") {
         audio_.playMusic("menu_theme.ogg");
     }
 
     const SaveSlotSummary& sel = slotSummaries_[static_cast<size_t>(selectedSlotId_ - 1)];
-    btnNewTerm_.isReadyAction = !sel.occupied;
-    btnNewTerm_.label = sel.occupied
-        ? ("OVERWRITE & NEW TERM (SLOT " + to_string(selectedSlotId_) + ")")
-        : ("BEGIN NEW TERM (SLOT " + to_string(selectedSlotId_) + ")");
-    btnContinue_.enabled = sel.occupied;
-    btnContinue_.isReadyAction = sel.occupied;
-    btnContinue_.label = sel.occupied
-        ? ("RESUME TERM (SLOT " + to_string(selectedSlotId_) + " -- MONTH " + to_string(sel.currentMonth) + ")")
-        : ("NO SAVED TERM IN SLOT " + to_string(selectedSlotId_));
-    btnTogglePreview_.label = hideChoiceEffects_
-        ? "EFFECTS: OFF (BLIND)"
-        : "EFFECTS: ON";
+    if (sel.occupied) {
+        btnContinue_.bounds = Layout::BTN_CONTINUE;
+        btnContinue_.enabled = true;
+        btnContinue_.isReadyAction = true;
+        btnContinue_.label = "Resume";
+
+        btnNewTerm_.bounds = Layout::BTN_NEW_TERM;
+        btnNewTerm_.enabled = true;
+        btnNewTerm_.isReadyAction = false;
+        btnNewTerm_.isDanger = confirmOverwriteMenu_;
+        btnNewTerm_.label = confirmOverwriteMenu_ ? "Confirm New?" : "New Game";
+    } else {
+        confirmOverwriteMenu_ = false;
+        btnContinue_.enabled = false;
+        btnContinue_.isReadyAction = false;
+
+        btnNewTerm_.bounds = Layout::BTN_PLAY_EMPTY;
+        btnNewTerm_.enabled = true;
+        btnNewTerm_.isReadyAction = true;
+        btnNewTerm_.isDanger = false;
+        btnNewTerm_.label = "Play";
+    }
+
+    btnTogglePreview_.label = hideChoiceEffects_ ? "Blind Mode: On" : "Blind Mode: Off";
 
     if (showTutorial_) {
         btnNewTerm_.hovered = btnContinue_.hovered = btnHowToPlay_.hovered = false;
         btnTogglePreview_.hovered = btnArchives_.hovered = btnExit_.hovered = false;
-        btnCloseTutorial_.label = "GOT IT -- CLOSE";
+        btnCloseTutorial_.label = "Got It";
         btnCloseTutorial_.updateHover(mouseWorldPos_);
         return;
     }
@@ -266,19 +386,20 @@ void Game::updateMainMenu() {
     btnExit_.updateHover(mouseWorldPos_);
 }
 
-// Updates desk badges (ringing phone, new newspaper) and bottom action buttons (End Month, Bond, Flee).
+// Updates desk sprites, badges, rare desk action buttons, and conditional bottom bar buttons.
 void Game::updateOfficeHub() {
     if (showTutorial_ || statementModal_) {
-        // When a modal popup is open, disable hover on everything behind it.
         phoneHotspot_.hovered    = false;
         newsHotspot_.hovered     = false;
+        btnDeskRally_.hovered    = false;
+        btnDeskDeal_.hovered     = false;
         btnAdvanceMonth_.hovered = false;
         btnFlee_.hovered         = false;
         btnBond_.hovered         = false;
         btnHubHelp_.hovered      = false;
         btnHubMenu_.hovered      = false;
         if (showTutorial_) {
-            btnCloseTutorial_.label = "GOT IT -- START TERM";
+            btnCloseTutorial_.label = (city_.currentMonth == 1 && city_.eventsCompletedInMonth == 0) ? "Play" : "Got It";
             btnCloseTutorial_.updateHover(mouseWorldPos_);
         } else {
             btnCloseStatement_.updateHover(mouseWorldPos_);
@@ -290,53 +411,104 @@ void Game::updateOfficeHub() {
     const int remainingCalls = max(0, totalCalls - city_.eventsCompletedInMonth);
     const bool hasCallsLeft = (remainingCalls > 0);
 
+    phoneHotspot_.spriteKey   = hasCallsLeft ? "phone_ringing" : "phone_idle";
     phoneHotspot_.glowing     = hasCallsLeft;
     phoneHotspot_.showBadge   = hasCallsLeft;
-    phoneHotspot_.urgentBadge = hasCallsLeft;
-    phoneHotspot_.badgeText   = hasCallsLeft ? ("RINGING (" + to_string(remainingCalls) + ")") : "";
-    phoneHotspot_.caption     = hasCallsLeft ? "TELEPHONE [P]" : "CALLS DONE";
-    phoneHotspot_.hovered     = hasCallsLeft && phoneHotspot_.contains(mouseWorldPos_);
+    phoneHotspot_.urgentBadge = hasCallsLeft && nextCallIsUrgent_;
+    if (hasCallsLeft) {
+        phoneHotspot_.badgeText = nextCallIsUrgent_
+            ? ("URGENT (" + to_string(remainingCalls) + ")")
+            : (to_string(remainingCalls) + (remainingCalls == 1 ? " Call" : " Calls"));
+    } else {
+        phoneHotspot_.badgeText.clear();
+    }
+    phoneHotspot_.caption = hasCallsLeft ? "Answer Phone (P)" : "Calls Done";
+    phoneHotspot_.hovered = hasCallsLeft && phoneHotspot_.contains(mouseWorldPos_);
 
-    newsHotspot_.glowing      = newsBadge_;
-    newsHotspot_.showBadge    = newsBadge_;
-    newsHotspot_.urgentBadge  = breakingNewsBadge_;
-    newsHotspot_.badgeText    = breakingNewsBadge_ ? "BREAKING!" : (newsBadge_ ? "NEW ISSUE" : "");
-    newsHotspot_.caption      = "NEWSPAPER [N]";
-    newsHotspot_.hovered      = newsHotspot_.contains(mouseWorldPos_);
+    newsHotspot_.glowing     = newsBadge_;
+    newsHotspot_.showBadge   = newsBadge_;
+    newsHotspot_.urgentBadge = breakingNewsBadge_;
+    newsHotspot_.badgeText   = breakingNewsBadge_ ? "Breaking!" : (newsBadge_ ? "New Issue" : "");
+    newsHotspot_.caption     = "Newspaper (N)";
+    newsHotspot_.hovered     = newsHotspot_.contains(mouseWorldPos_);
+
+    // Rare strategic desk actions (3-month cooldown)
+    btnDeskRally_.enabled = city_.canPerformPublicRally();
+    btnDeskRally_.label   = "Public Rally  (-$15k · +6%)";
+    btnDeskRally_.updateHover(mouseWorldPos_);
+
+    btnDeskDeal_.enabled = city_.canPerformBackroomDeal();
+    btnDeskDeal_.label   = "Backroom Deal (+$14k · -3%)";
+    btnDeskDeal_.updateHover(mouseWorldPos_);
 
     btnAdvanceMonth_.enabled       = !hasCallsLeft;
     btnAdvanceMonth_.isReadyAction = !hasCallsLeft;
     if (btnAdvanceMonth_.enabled) {
         btnAdvanceMonth_.label = (city_.currentMonth >= Constants::MAX_MONTHS)
-            ? "GO TO ELECTION NIGHT >>"
-            : ("END " + UIWidgets::toUpperAscii(UIWidgets::monthName(city_.currentMonth)) + " >>");
+            ? "Go to Election Night"
+            : ("End " + string(UIWidgets::monthName(city_.currentMonth)));
     } else {
-        btnAdvanceMonth_.label = "ANSWER CALLS FIRST ("
-            + to_string(city_.eventsCompletedInMonth) + " OF " + to_string(totalCalls) + " DONE)";
+        btnAdvanceMonth_.label = "Answer " + to_string(remainingCalls)
+            + (remainingCalls == 1 ? " Call" : " Calls") + " to End Month";
     }
     btnAdvanceMonth_.updateHover(mouseWorldPos_);
 
+    // Only enabled & shown when actually unlocked so the desk stays uncluttered
+    btnBond_.enabled = city_.canIssueEmergencyBond();
+    btnBond_.label   = "Emergency Bond (+$" + to_string(Constants::BOND_CASH_INJECTION / 1000) + "k)";
+    btnBond_.updateHover(mouseWorldPos_);
+
     btnFlee_.enabled = city_.canFlee();
-    btnFlee_.label = btnFlee_.enabled
-        ? ("FLEE COUNTRY NOW (" + UIWidgets::formatCurrency(city_.personalBalance) + ")")
-        : ("FLEE COUNTRY [Needs " + UIWidgets::formatCurrency(Constants::FLEE_MIN_BALANCE) + " Personal]");
+    btnFlee_.label   = "Flee Country (" + UIWidgets::formatCurrency(city_.personalBalance) + ")";
     btnFlee_.updateHover(mouseWorldPos_);
 
-    btnBond_.enabled = city_.canIssueEmergencyBond();
-    if (city_.bondIssued) {
-        btnBond_.label = "EMERGENCY BOND ALREADY USED";
-    } else if (btnBond_.enabled) {
-        btnBond_.label = "EMERGENCY BOND (+$"
-            + to_string(Constants::BOND_CASH_INJECTION / 1000) + "k / "
-            + to_string(Constants::BOND_POPULARITY_PENALTY) + "% App / +$"
-            + to_string(Constants::BOND_EXTRA_UPKEEP / 1000) + "k/mo)";
-    } else {
-        btnBond_.label = "EMERGENCY BOND [Unlocks < "
-            + UIWidgets::formatCurrency(Constants::BOND_TRIGGER_THRESHOLD) + "]";
-    }
-    btnBond_.updateHover(mouseWorldPos_);
     btnHubHelp_.updateHover(mouseWorldPos_);
     btnHubMenu_.updateHover(mouseWorldPos_);
+}
+
+// Advances dialogue portrait slide-in, typewriter reveal, Urgent countdown bar, and SIGNED stamp animation.
+void Game::updateDialogue(float dt) {
+    if (!currentEvent_) {
+        screen_ = ScreenState::OFFICE_HUB;
+        return;
+    }
+
+    dialogueOpenTimer_ += dt;
+
+    if (!isTypewriterFinished()) {
+        typewriterChars_ = min(
+            static_cast<float>(wrappedDialogueText_.getSize()),
+            typewriterChars_ + dt * Constants::TYPEWRITER_CHARS_PER_SEC
+        );
+    }
+
+    if (stampedChoiceIdx_) {
+        stampTimer_ += dt;
+        for (UIWidgets::ChoiceCard& card : choiceCards_) {
+            card.hovered = false;
+        }
+        btnDialoguePreview_.hovered = false;
+        if (stampTimer_ >= Constants::STAMP_ANIM_DURATION) {
+            commitStampedChoice();
+        }
+        return;
+    }
+
+    // Countdown timed Urgent crisis calls while the player decides
+    if (currentEvent_->isUrgent) {
+        urgentTimer_ -= dt;
+        if (urgentTimer_ <= 0.0f) {
+            urgentTimer_ = 0.0f;
+            onUrgentCallTimedOut();
+            return;
+        }
+    }
+
+    for (UIWidgets::ChoiceCard& card : choiceCards_) {
+        card.hovered = card.enabled && card.contains(mouseWorldPos_);
+    }
+    btnDialoguePreview_.label = hideChoiceEffects_ ? "Blind Mode: On" : "Blind Mode: Off";
+    btnDialoguePreview_.updateHover(mouseWorldPos_);
 }
 
 // Updates page buttons and per-row Delete buttons on the Past Terms Archive screen.
@@ -376,7 +548,7 @@ void Game::rebuildArchivesDeleteButtons() {
         UIWidgets::Button delBtn(
             sf::FloatRect({Layout::ARCHIVES_DEL_BTN_X, curY + 8.0f},
                           {Layout::ARCHIVES_DEL_BTN_W, Layout::ARCHIVES_DEL_BTN_H}),
-            "DELETE",
+            "Delete",
             true,
             true,
             false
@@ -403,7 +575,7 @@ int Game::maxArchivesPage() const {
     return max(0, (static_cast<int>(pastRunsCache_.size()) - 1) / RUNS_PER_PAGE);
 }
 
-// Loads all news stories for this slot and opens the Newspaper overlay.
+// Loads all news stories for this save and opens the Newspaper overlay.
 void Game::openNewspaper() {
     audio_.stopAllSfx();
     audio_.playSfx("page_flip");
@@ -418,25 +590,28 @@ void Game::openNewspaper() {
 void Game::openArchives() {
     audio_.stopAllSfx();
     audio_.playSfx("page_flip");
+    confirmOverwriteMenu_ = false;
     pastRunsCache_ = db_.getPastRuns();
     archivesPage_ = 0;
     rebuildArchivesDeleteButtons();
     screen_ = ScreenState::ARCHIVES_VIEW;
 }
 
-// Refreshes save slot previews and switches back to the Main Menu.
+// Refreshes save previews and switches back to the Main Menu.
 void Game::returnToMainMenu() {
     audio_.stopAllSfx();
     showTutorial_ = false;
+    confirmOverwriteMenu_ = false;
+    stampedChoiceIdx_.reset();
+    popups_.clear();
     refreshSlotSummaries();
     audio_.playMusic("menu_theme.ogg");
     screen_ = ScreenState::MAIN_MENU;
 }
 
-// Switches background music as the year progresses, or plays crisis music when heat/month is high.
+// Switches background music as the year progresses, or plays crisis music when City Hall is in crisis.
 void Game::updateMusicForState() {
-    if (city_.currentMonth >= Constants::CRISIS_MUSIC_MONTH ||
-        city_.corruptionHeat >= Constants::HEAT_CRISIS_MUSIC_THRESHOLD) {
+    if (city_.isCrisisState()) {
         audio_.playMusic("crisis_theme.ogg");
     } else if (city_.currentMonth >= 7) {
         audio_.playMusic("office_theme3.ogg");
@@ -450,6 +625,7 @@ void Game::updateMusicForState() {
 // Locks this month's calls into city_.monthQueue once so reloading cannot change them.
 void Game::buildMonthQueueIfNeeded() {
     if (!city_.monthQueue.empty()) {
+        refreshNextCallUrgency();
         return;
     }
 
@@ -460,10 +636,12 @@ void Game::buildMonthQueueIfNeeded() {
         }
         city_.monthQueue.push_back(ev.eventId);
     }
+    refreshNextCallUrgency();
 }
 
-// Starts a brand-new 12-month term in the selected save slot, clearing any old save there.
+// Starts a brand-new 12-month term in the selected save, clearing any old save there.
 void Game::startNewTerm() {
+    confirmOverwriteMenu_ = false;
     db_.deleteSaveSlot(selectedSlotId_);
 
     const string sanitized = UIWidgets::sanitizeMayorName(mayorNameInput_);
@@ -473,9 +651,11 @@ void Game::startNewTerm() {
     db_.saveGame(city_);
     db_.recordHistoryPoint(city_.slotId, 0, city_.popularity, city_.cityReserves, city_.personalBalance);
 
+    syncDisplayStatsImmediate();
     newsCache_.clear();
     historyCache_.clear();
     statementModal_.reset();
+    stampedChoiceIdx_.reset();
     newsBadge_ = false;
     breakingNewsBadge_ = false;
     currentEvent_.reset();
@@ -490,8 +670,9 @@ void Game::startNewTerm() {
 
 // Loads a saved term from SQLite and resumes at the office desk.
 void Game::continueTerm() {
+    confirmOverwriteMenu_ = false;
     if (!db_.loadGame(city_, selectedSlotId_)) {
-        statusBanner_ = "Could not load saved game in Slot " + to_string(selectedSlotId_) + ".";
+        statusBanner_ = "Could not load Save " + to_string(selectedSlotId_) + ".";
         return;
     }
 
@@ -504,6 +685,8 @@ void Game::continueTerm() {
     if (city_.monthQueue.empty()) {
         buildMonthQueueIfNeeded();
         db_.saveGame(city_);
+    } else {
+        refreshNextCallUrgency();
     }
 
     // Backfill an initial point if resuming an older save created before run_history existed.
@@ -512,8 +695,10 @@ void Game::continueTerm() {
                                city_.popularity, city_.cityReserves, city_.personalBalance);
     }
 
+    syncDisplayStatsImmediate();
     newsCache_ = db_.getAllNews(city_.slotId);
     statementModal_.reset();
+    stampedChoiceIdx_.reset();
     showTutorial_ = false;
     newsBadge_ = !newsCache_.empty();
     breakingNewsBadge_ = false;
@@ -528,7 +713,7 @@ void Game::continueTerm() {
     screen_ = ScreenState::OFFICE_HUB;
 }
 
-// Opens the next queued phone call for this month and builds its clickable choice cards.
+// Opens the next queued phone call for this month, pre-wraps typewriter text, and builds choice cards.
 void Game::openNextTelephoneEvent() {
     if (!hasPendingCalls()) {
         return;
@@ -543,10 +728,22 @@ void Game::openNextTelephoneEvent() {
 
     audio_.stopAllSfx();
 
+    // Pre-wrap the full dialogue quote once so words never jump lines mid-typewriter reveal.
+    wrappedDialogueText_ = UIWidgets::toSfString(UIWidgets::wrapText(
+        "\"" + currentEvent_->dialogueText + "\"",
+        assets_.getSerifFont(),
+        21,
+        Layout::DIALOGUE_MEMO_SHEET.size.x - 52.0f
+    ));
+    dialogueOpenTimer_ = 0.0f;
+    typewriterChars_   = 0.0f;
+    urgentTimer_       = currentEvent_->isUrgent ? Constants::URGENT_CALL_SECONDS : 0.0f;
+    stampedChoiceIdx_.reset();
+    stampTimer_        = 0.0f;
+
     choiceCards_.clear();
-    // Cap at 4 visible cards; shrink card height when all 4 are shown so they fit in the panel.
     const size_t numChoices = min<size_t>(currentEvent_->choices.size(), 4);
-    const bool fourChoices = (numChoices >= 4);
+    const bool fourChoices  = (numChoices >= 4);
     const float startY = fourChoices ? Layout::CHOICE_START_Y_4 : Layout::CHOICE_START_Y_3;
     const float cardH  = fourChoices ? Layout::CHOICE_HEIGHT_4  : Layout::CHOICE_HEIGHT_3;
     const float gapY   = fourChoices ? Layout::CHOICE_GAP_4     : Layout::CHOICE_GAP_3;
@@ -567,6 +764,29 @@ void Game::openNextTelephoneEvent() {
     screen_ = ScreenState::EVENT_DIALOGUE;
 }
 
+// Starts the crisp red SIGNED rubber-stamp animation over the chosen card before committing it.
+void Game::beginChoiceStamp(size_t choiceIdx) {
+    if (!currentEvent_ || stampedChoiceIdx_ || choiceIdx >= currentEvent_->choices.size()) {
+        return;
+    }
+    typewriterChars_  = static_cast<float>(wrappedDialogueText_.getSize());
+    stampedChoiceIdx_ = choiceIdx;
+    stampTimer_       = 0.0f;
+    audio_.playSfx("stamp_thud");
+    triggerScreenShake(3.0f, 0.14f);
+}
+
+void Game::commitStampedChoice() {
+    if (!currentEvent_ || !stampedChoiceIdx_) {
+        return;
+    }
+    const size_t idx = *stampedChoiceIdx_;
+    stampedChoiceIdx_.reset();
+    if (idx < currentEvent_->choices.size()) {
+        onChoiceSelected(currentEvent_->choices[idx]);
+    }
+}
+
 // Logs a one-time rumor article whenever hidden heat crosses a rumor threshold.
 void Game::checkAndLogHeatRumors() {
     for (int i = 0; i < Constants::NUM_RUMOR_TIERS; ++i) {
@@ -584,22 +804,30 @@ void Game::checkAndLogHeatRumors() {
     }
 }
 
-// Applies the player's choice, logs the newspaper story, saves, and checks for early game-over.
+// Applies the player's choice, logs the newspaper story, spawns HUD popups, saves, and checks endings.
 void Game::onChoiceSelected(const ChoiceData& choice) {
     if (!currentEvent_) {
         return;
     }
 
-    audio_.playSfx("stamp_thud");
+    const int prevPop  = city_.popularity;
+    const int prevRes  = city_.cityReserves;
+    const int prevPers = city_.personalBalance;
 
     city_.applyChoice(choice);
     db_.logDecision(city_.slotId, city_.currentMonth, currentEvent_->eventId, choice);
     checkAndLogHeatRumors();
     db_.saveGame(city_);
 
+    spawnStatPopups(city_.popularity - prevPop, city_.cityReserves - prevRes, city_.personalBalance - prevPers);
+    if (choice.deltaHeat >= 14) {
+        triggerScreenShake(5.0f, 0.24f);
+    }
+
     newsCache_ = db_.getAllNews(city_.slotId);
     newsBadge_ = true;
     currentEvent_.reset();
+    refreshNextCallUrgency();
 
     updateMusicForState();
 
@@ -614,9 +842,102 @@ void Game::onChoiceSelected(const ChoiceData& choice) {
     screen_ = ScreenState::OFFICE_HUB;
 }
 
+// Fires when a 15-second Urgent crisis call runs out of time: Mayor stalls, loses 5% approval.
+void Game::onUrgentCallTimedOut() {
+    if (!currentEvent_) {
+        return;
+    }
+
+    const int eventId = currentEvent_->eventId;
+    const int prevPop = city_.popularity;
+    city_.applyCallTimeout();
+
+    ChoiceData timeoutLog;
+    timeoutLog.deltaPopularity = Constants::URGENT_TIMEOUT_POPULARITY_PENALTY;
+    timeoutLog.newsHeadline    = "MAYOR STALLS DURING URGENT CRISIS";
+    timeoutLog.newsBody        = "City Hall missed a live crisis deadline, leaving officials scrambling for direction.";
+
+    db_.logDecision(city_.slotId, city_.currentMonth, eventId, timeoutLog);
+    db_.saveGame(city_);
+
+    audio_.playSfx("gavel");
+    triggerScreenShake(6.5f, 0.30f);
+    spawnStatPopups(city_.popularity - prevPop, 0, 0);
+
+    newsCache_ = db_.getAllNews(city_.slotId);
+    newsBadge_ = true;
+    currentEvent_.reset();
+    refreshNextCallUrgency();
+    updateMusicForState();
+
+    const EndingType immediate = city_.evaluateImmediateEnding();
+    if (immediate != EndingType::NONE) {
+        db_.recordHistoryPoint(city_.slotId, city_.currentMonth,
+                               city_.popularity, city_.cityReserves, city_.personalBalance);
+        triggerEnding(immediate, city_.currentMonth);
+        return;
+    }
+
+    screen_ = ScreenState::OFFICE_HUB;
+}
+
+// Rare Desk Action 1: Spend $15,000 Treasury for +6% Approval (3-month cooldown).
+void Game::onPublicRallyClicked() {
+    const int prevPop = city_.popularity;
+    const int prevRes = city_.cityReserves;
+    if (!city_.performPublicRally()) {
+        return;
+    }
+
+    ChoiceData rallyLog;
+    rallyLog.deltaPopularity = Constants::RALLY_POPULARITY_GAIN;
+    rallyLog.deltaReserves   = -Constants::RALLY_COST;
+    rallyLog.newsHeadline    = "MAYOR HOLDS DOWNTOWN PUBLIC RALLY";
+    rallyLog.newsBody        = "Voters packed City Hall steps as the Mayor pitched neighborhood priorities.";
+
+    db_.saveGame(city_);
+    db_.logDecision(city_.slotId, city_.currentMonth, Constants::DESK_ACTION_LOG_EVENT_ID, rallyLog);
+    newsCache_ = db_.getAllNews(city_.slotId);
+    newsBadge_ = true;
+
+    audio_.playSfx("cheering");
+    spawnStatPopups(city_.popularity - prevPop, city_.cityReserves - prevRes, 0);
+    updateMusicForState();
+}
+
+// Rare Desk Action 2: Gain +$14,000 Personal Cash at +10 Hidden Heat & -3% Approval (3-month cooldown).
+void Game::onBackroomDealClicked() {
+    const int prevPop  = city_.popularity;
+    const int prevPers = city_.personalBalance;
+    if (!city_.performBackroomDeal()) {
+        return;
+    }
+
+    checkAndLogHeatRumors();
+    db_.saveGame(city_);
+    newsCache_ = db_.getAllNews(city_.slotId);
+    if (breakingNewsBadge_) {
+        newsBadge_ = true;
+    }
+
+    audio_.playSfx("stamp_thud");
+    triggerScreenShake(4.0f, 0.20f);
+    spawnStatPopups(city_.popularity - prevPop, 0, city_.personalBalance - prevPers);
+    updateMusicForState();
+
+    const EndingType immediate = city_.evaluateImmediateEnding();
+    if (immediate != EndingType::NONE) {
+        db_.recordHistoryPoint(city_.slotId, city_.currentMonth,
+                               city_.popularity, city_.cityReserves, city_.personalBalance);
+        triggerEnding(immediate, city_.currentMonth);
+    }
+}
+
 // Runs end-of-month taxes and upkeep, checks for bankruptcy/election, and shows the summary popup.
 void Game::onAdvanceMonthClicked() {
     const int completedMonth = city_.currentMonth;
+    const int prevPop = city_.popularity;
+    const int prevRes = city_.cityReserves;
     const MonthlyStatement stmt = city_.advanceMonth();
 
     // Record the chart point before checking endings so the graph includes the final month.
@@ -638,6 +959,7 @@ void Game::onAdvanceMonthClicked() {
     buildMonthQueueIfNeeded();
     db_.saveGame(city_);
 
+    spawnStatPopups(city_.popularity - prevPop, city_.cityReserves - prevRes, 0);
     updateMusicForState();
     statementModal_ = stmt;
     audio_.playSfx("page_flip");
@@ -645,6 +967,8 @@ void Game::onAdvanceMonthClicked() {
 
 // Issues the one-time emergency bond, prints a news article about it, and checks for recall.
 void Game::onEmergencyBondClicked() {
+    const int prevPop = city_.popularity;
+    const int prevRes = city_.cityReserves;
     if (!city_.issueEmergencyBond()) {
         return;
     }
@@ -653,14 +977,18 @@ void Game::onEmergencyBondClicked() {
     bondLog.deltaPopularity = Constants::BOND_POPULARITY_PENALTY;
     bondLog.deltaReserves   = Constants::BOND_CASH_INJECTION;
     bondLog.deltaPersonal   = 0;
-    bondLog.newsHeadline    = "CITY HALL ISSUES EMERGENCY MUNICIPAL BAILOUT BOND";
-    bondLog.newsBody        = "Faced with an acute cash crunch, the Mayor floated an emergency municipal debt note "
-                              "adding immediate liquidity at the cost of higher monthly debt service.";
+    bondLog.newsHeadline    = "CITY HALL ISSUES EMERGENCY BAILOUT BOND";
+    bondLog.newsBody        = "Faced with a cash crunch, the Mayor floated an emergency debt note "
+                              "adding quick reserves at the cost of higher monthly upkeep.";
 
     db_.saveGame(city_);
     db_.logDecision(city_.slotId, city_.currentMonth, Constants::BOND_LOG_EVENT_ID, bondLog);
     newsCache_ = db_.getAllNews(city_.slotId);
     newsBadge_ = true;
+
+    spawnStatPopups(city_.popularity - prevPop, city_.cityReserves - prevRes, 0);
+    triggerScreenShake(4.0f, 0.22f);
+    updateMusicForState();
 
     const EndingType immediate = city_.evaluateImmediateEnding();
     if (immediate != EndingType::NONE) {
@@ -681,7 +1009,7 @@ void Game::onFleeClicked() {
     triggerEnding(flightEnding, city_.currentMonth);
 }
 
-// Ends the run, saves it to the past-terms archive, deletes the active save slot, and plays ending audio.
+// Ends the run, saves it to the past-terms archive, deletes the active save, and plays ending audio.
 void Game::triggerEnding(EndingType ending, int monthsSurvived) {
     ending_ = ending;
     endingMonthsSurvived_ = monthsSurvived;
@@ -698,6 +1026,7 @@ void Game::triggerEnding(EndingType ending, int monthsSurvived) {
         case EndingType::HOUSE_RAID:
         case EndingType::CAUGHT_FLEEING:
             audio_.playSfx("siren");
+            triggerScreenShake(8.0f, 0.45f);
             break;
         case EndingType::HONEST_REELECTION:
         case EndingType::CORRUPT_REELECTION:
@@ -712,6 +1041,7 @@ void Game::triggerEnding(EndingType ending, int monthsSurvived) {
         case EndingType::NONE:
         default:
             audio_.playSfx("gavel");
+            triggerScreenShake(5.5f, 0.30f);
             break;
     }
 

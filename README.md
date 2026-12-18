@@ -16,22 +16,23 @@ A 12-month city-management and political choice game written in **C++20** using 
 
 ## Overview
 
-You play as the newly elected Mayor for a **12-month term**. Each month, two callers ring your desk phone (the City Treasurer, Police Chief, union leaders, journalists, judges, and local fixers). Every choice you sign changes the city's books, sets flags that unlock or block later events across **43 events and 137 choices**, and prints a front-page story in *The Metropolitan Chronicle*.
+You play as the newly elected Mayor for a **12-month term**. Each month, two callers ring your desk phone (the City Treasurer, Police Chief, Council Speaker, Federal Prosecutor, union leaders, journalists, judges, and local fixers). Every choice you sign changes the city's books, sets flags that unlock or block later events across **46 events and 146 choices** (including **9 timed 15-second Urgent crisis calls**), and prints a front-page story in *The Metropolitan Chronicle*.
 
 ### The Four Stats
 
 - **Public Approval (0-100%):** Tracks voter trust and multiplies monthly tax income. Hitting `0%` triggers an early recall; finishing Month 12 at `55%+` wins re-election.
 - **City Treasury (\$):** Pays monthly upkeep (`$8,000` base, plus `$3,000/mo` if you use the one-time Emergency Bond) and funds city projects. Dropping to `$0` ends the run in bankruptcy.
 - **Personal Cash (\$):** Your private account. Reaching `$120,000` unlocks the **Flee Country** escape button.
-- **Corruption Heat (0-100%, hidden):** Tracks federal scrutiny behind the scenes. The number stays hidden until the end of the term. Instead, red **BREAKING!** rumor stories appear in the Newspaper at Heat `20`, `40`, `60`, and `75`, and the music shifts to the crisis track at Heat `60` or Month `10`.
+- **Corruption Heat (0-100%, hidden):** Tracks federal scrutiny behind the scenes (cooling naturally by `2` each month if you stay quiet). The number stays hidden until the end of the term. Instead, red **Breaking!** rumor stories appear in the Newspaper at Heat `20`, `40`, `60`, and `75`, and the office art and music shift into crisis mode at Heat `60`, Approval `<= 20%`, Treasury `<= $25,000`, or Month `10`.
 
 ### Main Features
 
-- **3 Save Slots:** Live slot previews on the Main Menu, highlighted Continue / New Term buttons, and automatic saving after every choice and month.
-- **1-Page How to Play Briefing:** Opens automatically when you start a brand-new term (never interrupts loaded saves) and can be reopened anytime from the Main Menu or the `?` button in the top bar.
+- **3 Saves (`Save 1`–`Save 3`):** Compact Main Menu card showing the pixel-art office around the edges, with clear **`Resume`** + **`New Game`** (with inline click-again overwrite confirmation) or **`Play`** on empty saves, plus automatic saving after every choice, desk action, and month.
+- **3-Icon Visual How to Play:** Opens automatically on a brand-new save and can be reopened anytime from the Main Menu or `?` in the HUD.
 - **5-Level Tax Slider:** Pick from `Very Low` to `Austerity` to trade monthly tax revenue against monthly Approval changes.
-- **One-Time Emergency Bond:** Unlocks when Treasury drops below `$20,000` (`+$45,000` cash, `-8%` Approval, `+$3,000/mo` extra upkeep).
-- **Blind Mode (`H`):** Hides stat previews on choice cards for a story-only playthrough.
+- **Rare Strategic Desk Actions (3-Month Cooldown):** Choose between **Public Rally** (`-$15,000` Treasury → `+6%` Approval) or **Backroom Deal** (`+$14,000` Personal Cash → `+10` hidden Heat, `-3%` Approval) once every 3 months.
+- **Timed Urgent Crisis Calls & Tactile Feedback:** High-stakes calls ring with a live **15-second countdown bar** (stalling costs `-5%` Approval), typewriter caller quotes, sliding caller portraits with overlapping nameplates, icon-pill choice cards, red **`SIGNED`** stamp feedback, smooth rolling HUD numbers, floating stat delta popups, and subtle screen shake.
+- **Uncluttered Desk & Graceful Blind Mode (`H`):** **Emergency Bond** and **Flee Country** stay hidden until unlocked. Turning on Blind Mode omits choice stat pills completely and centers choice text cleanly.
 - **Broadsheet Newspaper & Special-Edition Endings:** Framed articles with color-coded stat impacts, a live City Hall summary strip, outcome-colored ending banners, a visual Corruption Heat meter (with an 85% raid threshold mark), a 12-month Approval/Treasury chart, and a persistent **Past Terms Archive**.
 
 ---
@@ -57,16 +58,18 @@ You play as the newly elected Mayor for a **12-month term**. Each month, two cal
 | :--- | :--- | :--- |
 | **Any Screen** | `F11` or `Alt+Enter` | Toggle fullscreen / windowed mode (16:9 letterboxed) |
 | **Gameplay Screens** | `M` | Mute / unmute music and sound effects (disabled while typing on Main Menu) |
-| **Main Menu** | Type / `Backspace`, Click | Edit Mayor's name, pick Save Slot 1-3, start/resume, open **How to Play**, toggle Blind Mode, or view Archives |
+| **Main Menu** | Type / `Backspace`, Click | Edit Mayor's name, pick Save 1-3, click Resume / New Game / Play, open **How to Play**, toggle Blind Mode, or view Archives |
 | **Office Desk** | Click `?` or press `?` / `F1` | Open the 1-page **How to Play** briefing (`Space`, `Enter`, or `Esc` to close) |
 | **Office Desk** | Click Telephone or `P` / `C` | Answer the next waiting call |
 | **Office Desk** | Click Newspaper or `N` | Open *The Metropolitan Chronicle* |
 | **Office Desk** | Click Tax Notch or `Left` / `Right` (`[` / `]`) | Change Tax Rate (`Very Low` to `Austerity`) |
 | **Office Desk** | Click End Month or `Space` / `Enter` | Settle monthly taxes and upkeep, then move to the next month |
-| **Office Desk** | Click **Emergency Bond** / **Flee Country** | Issue bailout bond (`Treasury < $20,000`) or flee (`Personal >= $120,000`) |
+| **Office Desk** | Click **Public Rally** / **Backroom Deal** | Use a rare strategic desk action (shares a 3-month cooldown) |
+| **Office Desk** | Click **Emergency Bond** / **Flee Country** | Appears once unlocked (`Treasury < $20,000` or `Personal >= $120,000`) |
 | **Month Summary** | Click button or `Space` / `Enter` / `Esc` | Close the summary popup and start the next month |
-| **Phone Call** | Click card or `1`-`4` (top row or Numpad) | Pick that decision |
-| **Phone Call** | Click button or `H` | Toggle Blind Mode (show/hide stat previews) |
+| **Phone Call** | Click memo or `Space` / `Enter` | Skip typewriter text reveal |
+| **Phone Call** | Click card or `1`-`4` (top row or Numpad) | Stamp and confirm that decision |
+| **Phone Call** | Click button or `H` | Toggle Blind Mode (cleanly hide/show stat pills) |
 | **Newspaper / Archives** | `Left` / `Right`, `Esc` | Flip pages / close back to Office or Main Menu |
 | **Ending Screen** | Click buttons or `Esc` | Return to Main Menu or open Past Terms Archive |
 
@@ -114,15 +117,15 @@ Mayor Game/
 │   ├── GameRender.cpp         # Main menu, HUD, office desk, monthly popup, tutorial, phone call
 │   └── GameRenderOverlays.cpp # Broadsheet newspaper, special-edition ending + chart, archives
 ├── tests/
-│   ├── seed_check.cpp         # Validates all 43 events, 137 choices, flags, and soft-lock safety
+│   ├── seed_check.cpp         # Validates all 46 events, 146 choices, urgent calls, desk actions, and soft-lock safety
 │   └── sim_bot.cpp            # Simulates 10,000 terms to verify all 8 endings and balance
 ├── third_party/
 │   ├── sqlite3.c / .h         # Embedded SQLite 3.54.1 (compiled straight into the .exe)
 │   └── sfml-3.1.0/            # Local static SFML 3.1.0 SDK (git-ignored)
 └── assets/
-    ├── sql/                   # schema.sql (7 tables) and seed.sql (43 events, 137 choices, 4 rumors)
-    ├── fonts/                 # 3 serif TrueType fonts (regular, bold, italic)
-    ├── textures/              # Office art, City Hall seal, 9 portraits, 8 ending photos
+    ├── sql/                   # schema.sql (7 tables) and seed.sql (46 events, 146 choices, 4 rumors)
+    ├── fonts/                 # 3 editorial serif TrueType fonts (paired with Segoe UI sans-serif)
+    ├── textures/              # Normal & crisis office, idle & ringing phone, 11 portraits, 6 UI icons/stamp, 8 ending photos
     └── audio/                 # 5 OGG music tracks + 7 WAV sound effects
 ```
 

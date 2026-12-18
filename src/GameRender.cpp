@@ -1,12 +1,13 @@
-// Draws the core screens: main menu, top HUD bar, office desk, end-of-month popup,
-// phone call dialogue, and bottom status/mute banners.
-// Uses shared colors and drawText/drawWrappedText helpers from UIWidgets.hpp
-// and screen coordinates from Layout.hpp.
+// Draws the core screens: compact main menu, icon+number HUD, office desk with live crisis art,
+// 3-icon visual tutorial, end-of-month popup, Phoenix Wright / Suzerain phone call, and status banners.
+// Uses UI Sans-Serif for HUD/buttons/pills and Editorial Serif for titles, quotes, and newsprint.
 #include "Game.hpp"
 #include "Layout.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <iomanip>
+#include <sstream>
 
 using namespace std;
 using namespace UIWidgets;
@@ -28,19 +29,32 @@ void Game::drawDoubleFrame(sf::FloatRect outer, sf::Color fill, sf::Color outerC
     drawPanel(window_, inner, sf::Color::Transparent, innerCol, 1.0f);
 }
 
-// Draws the background image, the active screen, and any status/mute banners, then flips the frame.
+// Draws the background (swapping to stormy crisis office automatically when under pressure),
+// the active screen, floating popups, and banners, then flips the frame.
 void Game::render() {
-    // Re-sync the 16:9 viewport if the OS resized the window without sending an event.
     const sf::Vector2u currentSize = window_.getSize();
     if (currentSize != lastWindowSize_ && currentSize.x > 0 && currentSize.y > 0) {
         applyLetterboxView(currentSize.x, currentSize.y);
-        mouseWorldPos_ = window_.mapPixelToCoords(sf::Mouse::getPosition(window_));
+        mouseWorldPos_ = window_.mapPixelToCoords(sf::Mouse::getPosition(window_), baseView_);
     }
+
+    // Apply subtle damped screen shake on a temporary copy of baseView_ so input coords stay exact.
+    sf::View renderView = baseView_;
+    if (shakeTimer_ > 0.0f && shakeDuration_ > 0.0f) {
+        const float ratio = shakeTimer_ / shakeDuration_;
+        const float amp   = shakeMagnitude_ * ratio;
+        const float ox    = sin(elapsedSeconds_ * 68.0f) * amp;
+        const float oy    = cos(elapsedSeconds_ * 54.0f) * amp * 0.7f;
+        renderView.setCenter({baseView_.getCenter().x + ox, baseView_.getCenter().y + oy});
+    }
+    window_.setView(renderView);
 
     window_.clear(sf::Color(14, 12, 10));
 
-    // Scale office_bg to fill the 1280x720 virtual screen
-    const sf::Texture& bgTex = assets_.getTexture("office_bg");
+    const bool showCrisisBg = (screen_ != ScreenState::MAIN_MENU &&
+                               screen_ != ScreenState::ARCHIVES_VIEW &&
+                               city_.isCrisisState());
+    const sf::Texture& bgTex = assets_.getTexture(showCrisisBg ? "office_bg_crisis" : "office_bg");
     sf::Sprite bgSprite(bgTex);
     const sf::Vector2u bgSize = bgTex.getSize();
     if (bgSize.x > 0 && bgSize.y > 0) {
@@ -66,32 +80,37 @@ void Game::render() {
 
     renderStatusBanner();
     window_.display();
+
+    // Restore clean letterbox view after drawing so mouse mapping never inherits shake.
+    window_.setView(baseView_);
 }
 
-// Draws the title screen with 3 save slot cards, mayor name box, and menu buttons.
+// Draws the compact centered title card with Save 1/2/3, Resume/New Game (or Play), and utility row.
 void Game::renderMainMenu() {
-    const sf::Font& font   = assets_.getSerifFont();
-    const sf::Font& bold   = assets_.getSerifBoldFont();
-    const sf::Font& italic = assets_.getSerifItalicFont();
+    const sf::Font& uiFont      = assets_.getUiFont();
+    const sf::Font& uiBold      = assets_.getUiBoldFont();
+    const sf::Font& serifBold   = assets_.getSerifBoldFont();
+    const sf::Font& serifItalic = assets_.getSerifItalicFont();
 
-    drawBackdropDim(185);
-    drawDoubleFrame(Layout::MENU_PANEL, sf::Color(26, 20, 16, 248), sf::Color(188, 152, 84), sf::Color(112, 90, 54));
+    drawBackdropDim(150);
+    drawDoubleFrame(Layout::MENU_PANEL, COLOR_WOOD_DARK, COLOR_GOLD_EDGE, COLOR_BRONZE, 2.5f, 8.0f);
 
-    // Top seal + mayor portrait (centers the portrait if the seal image is missing)
+    // Top City Hall seal + Mayor portrait
     const sf::FloatRect portraitBox = assets_.hasTextureFile("city_hall_seal")
         ? Layout::MENU_PORTRAIT_RIGHT : Layout::MENU_PORTRAIT_CENTER;
     if (assets_.hasTextureFile("city_hall_seal")) {
         drawFittedSprite(window_, assets_.getTexture("city_hall_seal"), Layout::MENU_SEAL_BOX, 0.0f);
     }
-    drawPanel(window_, portraitBox, sf::Color(35, 52, 78), sf::Color(198, 162, 88), 2.0f);
+    drawPanel(window_, portraitBox, sf::Color(35, 52, 78, 255), COLOR_GOLD_EDGE, 2.0f);
     drawFittedSprite(window_, assets_.getTexture("mayor"), portraitBox, 4.0f);
 
-    drawCenteredText(window_, "THE MAYOR'S OFFICE", bold, 32, sf::Color(244, 224, 164), 640.0f, 156.0f);
-    drawCenteredText(window_, "Survive 12 months as Mayor -- balance approval, city funds, and secret deals",
-                     italic, 15, sf::Color(210, 198, 176), 640.0f, 194.0f);
-    drawRule(window_, 266.0f, 218.0f, 748.0f, 1.0f, COLOR_BRONZE);
+    // Editorial serif title & tagline
+    drawCenteredText(window_, "THE MAYOR'S OFFICE", serifBold, 30, COLOR_GOLD_TEXT, 640.0f, 174.0f);
+    drawCenteredText(window_, "Survive 12 months in City Hall. Balance votes, funds, and secrets.",
+                     serifItalic, 14, sf::Color(208, 198, 178, 255), 640.0f, 212.0f);
+    drawRule(window_, 326.0f, 238.0f, 628.0f, 1.0f, COLOR_BRONZE);
 
-    // 3 clickable save slot cards
+    // 3 clickable Save cards (Save 1, Save 2, Save 3)
     for (int i = 0; i < 3; ++i) {
         const size_t idx = static_cast<size_t>(i);
         const sf::FloatRect& card = slotCardBounds_[idx];
@@ -99,100 +118,165 @@ void Game::renderMainMenu() {
         const bool selected = (selectedSlotId_ == i + 1);
         const bool hovered  = !showTutorial_ && card.contains(mouseWorldPos_);
 
-        const sf::Color fill = selected ? COLOR_PAPER : (hovered ? sf::Color(46, 36, 28, 248) : COLOR_WOOD_BOX);
-        const sf::Color edge = selected ? sf::Color(168, 36, 30) : (hovered ? sf::Color(224, 186, 98) : sf::Color(126, 104, 64));
+        const sf::Color fill = selected ? COLOR_PAPER : (hovered ? sf::Color(50, 39, 30, 255) : COLOR_WOOD_BOX);
+        const sf::Color edge = selected ? COLOR_RED : (hovered ? sf::Color(228, 190, 102, 255) : COLOR_BRONZE);
         const sf::Color head = selected ? COLOR_RED : COLOR_GOLD_TEXT;
         const sf::Color body = selected ? COLOR_INK : COLOR_LIGHT_TEXT;
-        const sf::Color sub  = selected ? COLOR_INK_MUTED : sf::Color(168, 158, 142);
+        const sf::Color sub  = selected ? COLOR_INK_MUTED : sf::Color(168, 158, 142, 255);
 
         drawPanel(window_, card, fill, edge, selected ? 2.5f : 1.5f);
-        drawText(window_, "SLOT " + to_string(i + 1) + (selected ? "  [SELECTED]" : ""),
-                 bold, 13, head, card.position.x + 12.0f, card.position.y + 8.0f);
+        drawText(window_, "Save " + to_string(i + 1), uiBold, 14, head, card.position.x + 12.0f, card.position.y + 8.0f);
 
         if (sum.occupied) {
             drawRightText(window_, "Mo " + to_string(sum.currentMonth) + "/" + to_string(Constants::MAX_MONTHS),
-                          bold, 12, selected ? COLOR_GREEN : COLOR_HUD_GREEN,
-                          card.position.x + card.size.x - 12.0f, card.position.y + 9.0f);
-            drawText(window_, formatMayorTitle(sum.mayorName), bold, 14, body,
-                     card.position.x + 12.0f, card.position.y + 29.0f, card.size.x - 24.0f);
-            drawText(window_, "App: " + to_string(sum.popularity) + "%  |  " + formatCurrency(sum.cityReserves),
-                     font, 12, sub, card.position.x + 12.0f, card.position.y + 50.0f, card.size.x - 24.0f);
+                          uiBold, 12, selected ? COLOR_GREEN : COLOR_HUD_GREEN,
+                          card.position.x + card.size.x - 12.0f, card.position.y + 10.0f);
+            drawText(window_, sanitizeMayorName(sum.mayorName),
+                     uiBold, 14, body, card.position.x + 12.0f, card.position.y + 33.0f, card.size.x - 24.0f);
+            drawText(window_, to_string(sum.popularity) + "%  ·  " + formatShortK(sum.cityReserves / 1000),
+                     uiFont, 12, sub, card.position.x + 12.0f, card.position.y + 56.0f, card.size.x - 24.0f);
         } else {
-            drawText(window_, "EMPTY SLOT", bold, 14, body, card.position.x + 12.0f, card.position.y + 30.0f);
-            drawText(window_, selected ? "Ready for a new term" : "Click to select",
-                     italic, 12, sub, card.position.x + 12.0f, card.position.y + 50.0f);
+            drawText(window_, "Empty", uiBold, 14, body, card.position.x + 12.0f, card.position.y + 34.0f);
+            drawText(window_, selected ? "Ready to play" : "Click to choose",
+                     uiFont, 12, sub, card.position.x + 12.0f, card.position.y + 56.0f);
         }
     }
 
     // Mayor name input box with blinking cursor
-    drawPanel(window_, Layout::MENU_NAME_BOX, COLOR_PAPER, sf::Color(92, 74, 52), 1.5f);
+    drawPanel(window_, Layout::MENU_NAME_BOX, COLOR_PAPER, sf::Color(92, 74, 52, 255), 1.5f);
     const bool showCursor = !showTutorial_ && (static_cast<int>(elapsedSeconds_ * 2.0f) % 2 == 0);
-    drawText(window_, "Mayor Name:  " + mayorNameInput_ + (showCursor ? "_" : ""),
-             bold, 16, COLOR_INK, Layout::MENU_NAME_BOX.position.x + 16.0f, Layout::MENU_NAME_BOX.position.y + 12.0f, 300.0f);
-    drawRightText(window_, "Type to edit", italic, 12, COLOR_INK_MUTED,
+    drawText(window_, "Mayor Name:  " + mayorNameInput_ + (showCursor ? "|" : ""),
+             uiBold, 16, COLOR_INK,
+             Layout::MENU_NAME_BOX.position.x + 16.0f, Layout::MENU_NAME_BOX.position.y + 11.0f, 340.0f);
+    drawRightText(window_, "Type to edit", uiFont, 12, COLOR_INK_MUTED,
                   Layout::MENU_NAME_BOX.position.x + Layout::MENU_NAME_BOX.size.x - 14.0f,
-                  Layout::MENU_NAME_BOX.position.y + 15.0f);
+                  Layout::MENU_NAME_BOX.position.y + 14.0f);
 
-    btnNewTerm_.draw(window_, bold, 15);
-    btnContinue_.draw(window_, bold, 15);
-    drawRule(window_, 440.0f, 488.0f, 400.0f, 1.0f, COLOR_BRONZE);
-    btnHowToPlay_.draw(window_, bold, 14);
-    btnTogglePreview_.draw(window_, bold, 13);
-    btnArchives_.draw(window_, bold, 14);
-    btnExit_.draw(window_, bold, 14);
+    // Primary action row: Occupied = Resume + New Game; Empty = Play
+    const SaveSlotSummary& sel = slotSummaries_[static_cast<size_t>(selectedSlotId_ - 1)];
+    if (sel.occupied) {
+        btnContinue_.draw(window_, uiBold, 17);
+        btnNewTerm_.draw(window_, uiBold, 15);
+    } else {
+        btnNewTerm_.draw(window_, uiBold, 18);
+    }
+
+    if (confirmOverwriteMenu_) {
+        drawCenteredText(window_, "Click again to overwrite Save " + to_string(selectedSlotId_) + ".",
+                         uiBold, 12, COLOR_HUD_AMBER, 640.0f, 474.0f);
+    }
+
+    drawRule(window_, 326.0f, 496.0f, 628.0f, 1.0f, COLOR_BRONZE);
+    btnHowToPlay_.draw(window_, uiBold, 13);
+    btnTogglePreview_.draw(window_, uiBold, 13);
+    btnArchives_.draw(window_, uiBold, 13);
+    btnExit_.draw(window_, uiBold, 13);
+
+    drawCenteredText(window_, "F11 Fullscreen  ·  M Mute Audio", uiFont, 12,
+                     sf::Color(156, 146, 132, 255), 640.0f, 590.0f);
 }
 
-// Draws the top stats bar: mayor name/month, approval bar, treasury + net/mo, personal cash, and menu button.
+// Draws the uncluttered icon + number top HUD bar with smoothly animated bars and rolling figures.
 void Game::renderHud() {
-    const sf::Font& font = assets_.getSerifFont();
-    const sf::Font& bold = assets_.getSerifBoldFont();
-    const sf::Color labelCol(198, 176, 126);
+    const sf::Font& uiFont = assets_.getUiFont();
+    const sf::Font& uiBold = assets_.getUiBoldFont();
 
     drawPanel(window_, Layout::HUD_BAR, COLOR_WOOD_DARK, COLOR_GOLD_EDGE, 2.0f);
 
-    // 1. Mayor name and month
+    // 1. Mayor name & compact month counter
     drawPanel(window_, Layout::HUD_MAYOR_BOX, COLOR_WOOD_BOX, COLOR_BRONZE, 1.0f);
-    drawText(window_, formatMayorTitle(city_.mayorName), bold, 14, COLOR_GOLD_TEXT, 32.0f, 21.0f, 210.0f);
-    drawRightText(window_, "SLOT " + to_string(city_.slotId), bold, 11, sf::Color(186, 164, 114), 296.0f, 22.0f);
-    const string calText = string(monthName(city_.currentMonth))
-                         + "  --  Month " + to_string(min(city_.currentMonth, Constants::MAX_MONTHS))
-                         + " of " + to_string(Constants::MAX_MONTHS);
-    drawText(window_, calText, font, 14, COLOR_LIGHT_TEXT, 32.0f, 43.0f, 264.0f);
+    drawText(window_, formatMayorTitle(city_.mayorName), uiBold, 15, COLOR_GOLD_TEXT, 32.0f, 20.0f, 184.0f);
+    drawRightText(window_, "Save " + to_string(city_.slotId), uiFont, 11, sf::Color(178, 162, 124, 255), 272.0f, 22.0f);
+    const string calText = string(monthShortName(city_.currentMonth))
+                         + " · Mo " + to_string(min(city_.currentMonth, Constants::MAX_MONTHS))
+                         + "/" + to_string(Constants::MAX_MONTHS);
+    drawText(window_, calText, uiFont, 13, COLOR_LIGHT_TEXT, 32.0f, 42.0f, 236.0f);
 
-    // 2. Public approval bar
+    // 2. Public approval (icon + smooth rolling % + smooth bar)
     drawPanel(window_, Layout::HUD_APPROVAL_BOX, COLOR_WOOD_BOX, COLOR_BRONZE, 1.0f);
-    drawText(window_, "PUBLIC APPROVAL", bold, 12, labelCol, 328.0f, 21.0f);
+    drawFittedSprite(window_, assets_.getTexture("icon_approval"), sf::FloatRect({298.0f, 27.0f}, {28.0f, 28.0f}), 0.0f);
+    const int shownPop = static_cast<int>(round(displayApproval_));
     const sf::Color appCol = city_.popularity >= Constants::POPULARITY_REELECTION_MIN ? COLOR_HUD_GREEN
                            : (city_.popularity >= 30 ? COLOR_HUD_AMBER : COLOR_HUD_RED);
-    drawRightText(window_, to_string(city_.popularity) + "%", bold, 14, appCol, 564.0f, 19.0f);
-    StatBar(Layout::HUD_APPROVAL_BAR, "", city_.popularity, Constants::MAX_POPULARITY).draw(window_, font);
+    drawText(window_, "Approval", uiFont, 12, sf::Color(196, 184, 158, 255), 334.0f, 20.0f);
+    drawRightText(window_, to_string(shownPop) + "%", uiBold, 15, appCol, 542.0f, 18.0f);
+    StatBar(Layout::HUD_APPROVAL_BAR, "", displayApproval_, static_cast<float>(Constants::MAX_POPULARITY))
+        .draw(window_, uiFont);
 
-    // 3. City treasury and monthly net forecast
+    // 3. City treasury (icon + smooth rolling $ + net/mo)
     drawPanel(window_, Layout::HUD_TREASURY_BOX, COLOR_WOOD_BOX, COLOR_BRONZE, 1.0f);
-    drawText(window_, "CITY TREASURY", bold, 12, labelCol, 596.0f, 21.0f);
+    drawFittedSprite(window_, assets_.getTexture("icon_treasury"), sf::FloatRect({570.0f, 27.0f}, {28.0f, 28.0f}), 0.0f);
+    const int shownRes = static_cast<int>(round(displayTreasury_));
     const int netMo = city_.getMonthlyNetBudget();
-    drawRightText(window_, "Net " + formatCurrency(netMo, true) + "/mo", font, 12,
-                  netMo >= 0 ? COLOR_HUD_GREEN : COLOR_HUD_RED, 862.0f, 21.0f);
-    drawText(window_, formatCurrency(city_.cityReserves), bold, 19,
-             city_.cityReserves > 35000 ? sf::Color(238, 232, 214) : COLOR_HUD_RED, 596.0f, 39.0f);
+    drawText(window_, formatCurrency(shownRes), uiBold, 19,
+             city_.cityReserves > Constants::CRISIS_TREASURY_THRESHOLD ? sf::Color(244, 238, 224, 255) : COLOR_HUD_RED,
+             606.0f, 20.0f, 156.0f);
+    drawRightText(window_, "(" + formatShortCurrencyDelta(netMo) + "/mo)", uiBold, 12,
+                  netMo >= 0 ? COLOR_HUD_GREEN : COLOR_HUD_RED, 846.0f, 24.0f);
+    drawText(window_, "Treasury", uiFont, 11, sf::Color(186, 174, 148, 255), 606.0f, 45.0f);
 
-    // 4. Personal cash
+    // 4. Personal cash (icon + smooth rolling $ + quiet flight target)
     drawPanel(window_, Layout::HUD_PERSONAL_BOX, COLOR_WOOD_BOX, COLOR_BRONZE, 1.0f);
-    drawText(window_, "PERSONAL CASH", bold, 12, labelCol, 894.0f, 21.0f);
-    drawRightText(window_,
-                  city_.canFlee() ? "FLIGHT READY" : ("Flight: $" + to_string(Constants::FLEE_MIN_BALANCE / 1000) + "k"),
-                  font, 12, city_.canFlee() ? sf::Color(245, 208, 98) : sf::Color(198, 188, 168), 1090.0f, 21.0f);
-    drawText(window_, formatCurrency(city_.personalBalance), bold, 19,
-             city_.canFlee() ? sf::Color(248, 214, 104) : sf::Color(238, 232, 214), 894.0f, 39.0f);
+    drawFittedSprite(window_, assets_.getTexture("icon_personal"), sf::FloatRect({874.0f, 27.0f}, {28.0f, 28.0f}), 0.0f);
+    const int shownPers = static_cast<int>(round(displayPersonal_));
+    drawText(window_, formatCurrency(shownPers), uiBold, 18,
+             city_.canFlee() ? sf::Color(248, 214, 104, 255) : sf::Color(244, 238, 224, 255),
+             910.0f, 20.0f, 180.0f);
+    drawText(window_, city_.canFlee() ? "Flight ready" : "Personal · $120k flee",
+             uiFont, 11, city_.canFlee() ? COLOR_HUD_AMBER : sf::Color(186, 174, 148, 255), 910.0f, 45.0f, 184.0f);
 
-    btnHubHelp_.draw(window_, bold, 18);
-    btnHubMenu_.draw(window_, bold, 12);
+    btnHubHelp_.draw(window_, uiBold, 18);
+    btnHubMenu_.draw(window_, uiBold, 14);
+
+    renderFloatingPopups();
 }
 
-// Draws the main office desk: HUD, clickable phone & newspaper, task card + tax picker, and action bar.
+// Draws rising color-coded stat delta badges underneath the HUD boxes.
+void Game::renderFloatingPopups() {
+    if (popups_.empty()) {
+        return;
+    }
+    const sf::Font& uiBold = assets_.getUiBoldFont();
+    for (const FloatingPopup& p : popups_) {
+        const float t = clamp(p.age / Constants::POPUP_LIFETIME_SECONDS, 0.0f, 1.0f);
+        const float yPos = round(p.y + (1.0f - t) * 26.0f); // Rises cleanly toward HUD edge
+        const float alphaFrac = (t < 0.7f) ? 1.0f : (1.0f - (t - 0.7f) / 0.3f);
+        const uint8_t alpha = static_cast<uint8_t>(clamp(alphaFrac * 255.0f, 0.0f, 255.0f));
+
+        sf::Text txt(uiBold, toSfString(p.text), 14);
+        const sf::FloatRect tb = txt.getLocalBounds();
+        const float boxW = tb.size.x + 38.0f;
+        const float boxH = 26.0f;
+        const sf::FloatRect box({round(p.x - boxW * 0.5f), yPos}, {round(boxW), boxH});
+
+        drawPanel(window_, box,
+                  sf::Color(24, 18, 14, alpha),
+                  sf::Color(p.color.r, p.color.g, p.color.b, alpha), 1.5f);
+
+        sf::Sprite icon(assets_.getTexture(p.iconKey));
+        const sf::Vector2u isz = assets_.getTexture(p.iconKey).getSize();
+        if (isz.x > 0 && isz.y > 0) {
+            const float sc = 16.0f / static_cast<float>(max(isz.x, isz.y));
+            icon.setScale({sc, sc});
+            icon.setPosition({box.position.x + 7.0f, box.position.y + 5.0f});
+            icon.setColor(sf::Color(255, 255, 255, alpha));
+            window_.draw(icon);
+        }
+
+        txt.setFillColor(sf::Color(p.color.r, p.color.g, p.color.b, alpha));
+        txt.setPosition({
+            round(box.position.x + 28.0f),
+            round(box.position.y + (boxH - tb.size.y) * 0.5f - tb.position.y)
+        });
+        window_.draw(txt);
+    }
+}
+
+// Draws the office desk: HUD, ringing phone & newspaper, compact desk blotter (tax + rare actions),
+// and uncluttered bottom bar (Bond & Flee only appear when unlocked!).
 void Game::renderOfficeHub() {
-    const sf::Font& font = assets_.getSerifFont();
-    const sf::Font& bold = assets_.getSerifBoldFont();
+    const sf::Font& uiFont = assets_.getUiFont();
+    const sf::Font& uiBold = assets_.getUiBoldFont();
 
     renderHud();
     phoneHotspot_.draw(window_, assets_, elapsedSeconds_);
@@ -202,54 +286,66 @@ void Game::renderOfficeHub() {
     const int remainingCalls = max(0, totalCalls - city_.eventsCompletedInMonth);
     const bool readyToAdvance = (remainingCalls == 0);
 
-    // Center task card on the desk
+    // Compact center desk blotter (solid archival cream)
     drawPanel(window_, Layout::DESK_BLOTTER, COLOR_PAPER,
-              readyToAdvance ? sf::Color(38, 116, 56) : sf::Color(86, 68, 48), readyToAdvance ? 2.5f : 1.5f);
+              readyToAdvance ? COLOR_GREEN : sf::Color(92, 74, 52, 255), readyToAdvance ? 2.5f : 1.5f);
 
-    const string monthUpper = toUpperAscii(monthName(city_.currentMonth));
-    const string heading = readyToAdvance
-        ? ("ALL " + monthUpper + " CALLS DONE -- READY TO END MONTH")
-        : ("MONTHLY TASKS  --  " + monthUpper + " CALL "
-           + to_string(city_.eventsCompletedInMonth + 1) + "/" + to_string(totalCalls));
-    drawText(window_, heading, bold, 13, readyToAdvance ? COLOR_GREEN : COLOR_RED, 436.0f, 493.0f, 408.0f);
-    drawRule(window_, 434.0f, 513.0f, 412.0f, 1.0f, sf::Color(168, 152, 124));
-
-    string statusMsg;
+    // 1. Short next-step cue
+    string cueText;
     if (!readyToAdvance) {
-        statusMsg = "You have " + to_string(remainingCalls) + " call" + (remainingCalls > 1 ? "s" : "")
-                  + " waiting. Click the ringing Telephone (or press P) to answer.";
+        cueText = to_string(remainingCalls) + (remainingCalls == 1 ? " call waiting" : " calls waiting")
+                + " — answer Telephone (P)";
     } else if (city_.currentMonth < Constants::MAX_MONTHS) {
-        statusMsg = "All " + to_string(totalCalls) + " calls done for " + string(monthName(city_.currentMonth))
-                  + ". Set your Tax Rate below, check the Newspaper, or click End Month.";
+        cueText = "All calls done — set Tax or End " + string(monthName(city_.currentMonth));
     } else {
-        statusMsg = "All December calls are done. Click below to go to Election Night.";
+        cueText = "Final calls done — proceed to Election Night";
     }
-    drawWrappedText(window_, statusMsg, font, 13, COLOR_INK, 436.0f, 520.0f, 412.0f, 1.14f);
+    drawText(window_, cueText, uiBold, 14, readyToAdvance ? COLOR_GREEN : COLOR_RED, 418.0f, 446.0f, 444.0f);
+    drawRule(window_, 418.0f, 472.0f, 444.0f, 1.0f, sf::Color(178, 162, 134, 255));
 
-    // 5-notch tax rate picker inside the desk card
-    drawRule(window_, 434.0f, 562.0f, 412.0f, 1.0f, sf::Color(168, 152, 124));
+    // 2. Sleek 5-notch Tax selector
     const int appMo = city_.getMonthlyTaxPopularityDelta();
-    const string taxLine = string("TAX RATE: ") + Constants::TAX_RATE_NAMES[city_.taxRateIndex]
-                         + "  (Net " + formatCurrency(city_.getMonthlyNetBudget(), true) + "/mo, Approval "
-                         + (appMo >= 0 ? "+" : "") + to_string(appMo) + "%/mo)";
-    drawText(window_, taxLine, bold, 12, sf::Color(48, 38, 28), 434.0f, 569.0f, 412.0f);
+    const int netMo = city_.getMonthlyNetBudget();
+    drawText(window_, "Tax Rate: " + string(Constants::TAX_RATE_NAMES[city_.taxRateIndex]),
+             uiBold, 13, COLOR_INK, 418.0f, 481.0f);
+    const string taxImpact = formatShortCurrencyDelta(netMo) + "/mo  ·  "
+                           + (appMo >= 0 ? "+" : "") + to_string(appMo) + "% App";
+    drawRightText(window_, taxImpact, uiBold, 12, COLOR_INK_MUTED, 862.0f, 482.0f);
 
     for (size_t i = 0; i < Constants::NUM_TAX_RATES; ++i) {
         const sf::FloatRect& notchRect = taxNotchBounds_[i];
         const bool selected = (static_cast<size_t>(city_.taxRateIndex) == i);
         const bool hovered  = !showTutorial_ && !statementModal_ && notchRect.contains(mouseWorldPos_);
 
-        const sf::Color fill = selected ? COLOR_RED : (hovered ? sf::Color(216, 202, 174) : sf::Color(226, 216, 194));
-        const sf::Color edge = selected ? sf::Color(58, 20, 18) : sf::Color(118, 100, 72);
-        const sf::Color ink  = selected ? sf::Color(248, 240, 224) : COLOR_INK;
+        const sf::Color fill = selected ? COLOR_RED : (hovered ? sf::Color(216, 202, 174, 255) : COLOR_PAPER_ALT);
+        const sf::Color edge = selected ? sf::Color(68, 18, 16, 255) : sf::Color(128, 108, 78, 255);
+        const sf::Color ink  = selected ? sf::Color(250, 244, 232, 255) : COLOR_INK;
         drawPanel(window_, notchRect, fill, edge, selected ? 2.0f : 1.0f);
-        drawCenteredText(window_, Constants::TAX_RATE_SHORT_NAMES[i], bold, 12, ink,
+        drawCenteredText(window_, Constants::TAX_RATE_SHORT_NAMES[i], uiBold, 12, ink,
                          notchRect.position.x + notchRect.size.x * 0.5f, notchRect.position.y + 8.0f);
     }
 
-    btnBond_.draw(window_, bold, 12);
-    btnAdvanceMonth_.draw(window_, bold, 14);
-    btnFlee_.draw(window_, bold, 14);
+    // 3. Rare Strategic Desk Action (3-month cooldown)
+    drawRule(window_, 418.0f, 548.0f, 444.0f, 1.0f, sf::Color(178, 162, 134, 255));
+    drawText(window_, "Desk Action", uiBold, 13, COLOR_INK, 418.0f, 555.0f);
+    if (city_.canUseDeskAction()) {
+        drawRightText(window_, "Ready (3-mo cooldown)", uiBold, 12, COLOR_GREEN, 862.0f, 556.0f);
+    } else {
+        const string cd = "Ready in " + to_string(city_.deskActionCooldown)
+                        + (city_.deskActionCooldown == 1 ? " month" : " months");
+        drawRightText(window_, cd, uiFont, 12, COLOR_INK_MUTED, 862.0f, 556.0f);
+    }
+    btnDeskRally_.draw(window_, uiBold, 13);
+    btnDeskDeal_.draw(window_, uiBold, 13);
+
+    // Bottom action bar: End Month always centered; Bond & Flee only appear when unlocked!
+    if (city_.canIssueEmergencyBond()) {
+        btnBond_.draw(window_, uiBold, 14);
+    }
+    btnAdvanceMonth_.draw(window_, uiBold, 16);
+    if (city_.canFlee()) {
+        btnFlee_.draw(window_, uiBold, 14);
+    }
 
     if (statementModal_) {
         renderMonthlyStatementModal();
@@ -263,144 +359,254 @@ void Game::renderMonthlyStatementModal() {
     }
 
     const MonthlyStatement& st = *statementModal_;
-    const sf::Font& font   = assets_.getSerifFont();
-    const sf::Font& bold   = assets_.getSerifBoldFont();
-    const sf::Font& italic = assets_.getSerifItalicFont();
+    const sf::Font& uiFont    = assets_.getUiFont();
+    const sf::Font& uiBold    = assets_.getUiBoldFont();
+    const sf::Font& serifBold = assets_.getSerifBoldFont();
 
     drawBackdropDim(195);
-    drawDoubleFrame(Layout::STATEMENT_MODAL, COLOR_PAPER, COLOR_INK_RULE, sf::Color(126, 108, 82));
+    drawDoubleFrame(Layout::STATEMENT_MODAL, COLOR_PAPER, COLOR_INK_RULE, sf::Color(136, 118, 90, 255));
 
-    drawCenteredText(window_, "END OF MONTH SUMMARY  --  " + toUpperAscii(monthName(st.settledMonth)),
-                     bold, 20, COLOR_INK, 640.0f, 180.0f);
+    drawCenteredText(window_, string(monthName(st.settledMonth)) + " Summary",
+                     serifBold, 24, COLOR_INK, 640.0f, 178.0f);
     drawCenteredText(window_, "Tax Rate: " + string(Constants::TAX_RATE_NAMES[st.taxRateIndex]),
-                     italic, 14, COLOR_INK_MUTED, 640.0f, 210.0f);
+                     uiFont, 13, COLOR_INK_MUTED, 640.0f, 212.0f);
     drawRule(window_, 394.0f, 236.0f, 492.0f, 2.0f, COLOR_INK_RULE);
 
     auto drawRow = [&](float y, const string& left, const string& right, sf::Color col, bool isBold = false) {
-        drawText(window_, left, isBold ? bold : font, 16, COLOR_INK, 402.0f, y);
-        drawRightText(window_, right, bold, 16, col, 878.0f, y);
+        drawText(window_, left, isBold ? uiBold : uiFont, 15, COLOR_INK, 402.0f, y);
+        drawRightText(window_, right, uiBold, 15, col, 878.0f, y);
     };
 
-    drawRow(252.0f, "Taxes Collected:", formatCurrency(st.taxCollected, true), COLOR_GREEN);
-    drawRow(284.0f, "Monthly City Upkeep:", formatCurrency(-st.baseUpkeep, true), COLOR_RED);
+    drawRow(252.0f, "Taxes Collected", formatCurrency(st.taxCollected, true), COLOR_GREEN);
+    drawRow(284.0f, "Monthly City Upkeep", formatCurrency(-st.baseUpkeep, true), COLOR_RED);
     if (st.bondDebtService > 0) {
-        drawRow(316.0f, "Emergency Bond Payment:", formatCurrency(-st.bondDebtService, true), COLOR_RED);
+        drawRow(316.0f, "Emergency Bond Payment", formatCurrency(-st.bondDebtService, true), COLOR_RED);
     } else {
-        drawRow(316.0f, "Bond Payment:", "$0", COLOR_INK_MUTED);
+        drawRow(316.0f, "Bond Payment", "$0", COLOR_INK_MUTED);
     }
 
-    drawRule(window_, 394.0f, 350.0f, 492.0f, 1.0f, sf::Color(156, 138, 110));
-    drawRow(362.0f, "Net Treasury Change:", formatCurrency(st.netBudget, true),
+    drawRule(window_, 394.0f, 350.0f, 492.0f, 1.0f, sf::Color(168, 152, 124, 255));
+    drawRow(362.0f, "Net Treasury Change", formatCurrency(st.netBudget, true),
             st.netBudget >= 0 ? COLOR_GREEN : COLOR_RED, true);
 
     const string popStr = (st.popularityDelta > 0 ? "+" : "") + to_string(st.popularityDelta) + "%";
-    drawRow(396.0f, "Tax Approval Change:", popStr,
+    drawRow(396.0f, "Tax Approval Change", popStr,
             st.popularityDelta > 0 ? COLOR_GREEN : (st.popularityDelta < 0 ? COLOR_RED : COLOR_INK_MUTED), true);
 
     drawRule(window_, 394.0f, 430.0f, 492.0f, 2.0f, COLOR_INK_RULE);
-    drawCenteredText(window_, "New Treasury: " + formatCurrency(st.newReserves)
-                              + "   |   New Approval: " + to_string(st.newPopularity) + "%",
-                     bold, 16, COLOR_INK, 640.0f, 446.0f);
+    drawCenteredText(window_, "Treasury: " + formatCurrency(st.newReserves)
+                              + "   ·   Approval: " + to_string(st.newPopularity) + "%",
+                     uiBold, 15, COLOR_INK, 640.0f, 448.0f);
 
-    btnCloseStatement_.draw(window_, bold, 14);
+    btnCloseStatement_.draw(window_, uiBold, 15);
 }
 
-// Draws the skippable 1-page How to Play briefing card (auto-opens on a brand-new term).
+// Draws the ultra-simple 3-icon visual How to Play card (under 25 words total).
 void Game::renderTutorialModal() {
-    const sf::Font& font   = assets_.getSerifFont();
-    const sf::Font& bold   = assets_.getSerifBoldFont();
-    const sf::Font& italic = assets_.getSerifItalicFont();
+    const sf::Font& uiFont    = assets_.getUiFont();
+    const sf::Font& uiBold    = assets_.getUiBoldFont();
+    const sf::Font& serifBold = assets_.getSerifBoldFont();
 
-    drawBackdropDim(210);
-    drawDoubleFrame(Layout::TUTORIAL_MODAL, COLOR_PAPER, COLOR_INK_RULE, sf::Color(126, 108, 82));
+    drawBackdropDim(205);
+    drawDoubleFrame(Layout::TUTORIAL_MODAL, COLOR_PAPER, COLOR_INK_RULE, sf::Color(136, 118, 90, 255));
 
-    drawCenteredText(window_, "HOW TO PLAY", bold, 24, COLOR_INK, 640.0f, 152.0f);
-    drawCenteredText(window_, "Survive 12 months in City Hall and win re-election", italic, 14, COLOR_INK_MUTED, 640.0f, 184.0f);
-    drawRule(window_, 346.0f, 210.0f, 588.0f, 2.0f, COLOR_INK_RULE);
+    drawCenteredText(window_, "HOW TO PLAY", serifBold, 26, COLOR_INK, 640.0f, 158.0f);
+    drawRule(window_, 266.0f, 198.0f, 748.0f, 2.0f, COLOR_INK_RULE);
 
-    const pair<const char*, const char*> items[] = {
-        { "GOAL",
-          "Reach Month 12 with 55%+ Approval. Avoid $0 Treasury, 0% Approval, or getting raided." },
-        { "YOUR DESK",
-          "Answer the Telephone [P], set your Tax Rate, check the Newspaper [N], then click End Month." },
-        { "RISK & ESCAPE",
-          "Shady deals grow Personal Cash ($120k to flee), but raise hidden Heat and trigger leaks or raids." }
-    };
+    const float colXs[3] = { 266.0f, 522.0f, 778.0f };
+    const float colW = 236.0f;
+    const float colH = 264.0f;
+    const float colY = 220.0f;
 
-    float y = 230.0f;
-    for (const auto& [heading, body] : items) {
-        drawText(window_, heading, bold, 14, COLOR_RED, 354.0f, y);
-        drawWrappedText(window_, body, font, 15, COLOR_INK, 354.0f, y + 22.0f, 572.0f, 1.24f);
-        y += 84.0f;
-        drawRule(window_, 346.0f, y - 10.0f, 588.0f, 1.0f, sf::Color(186, 172, 146));
-    }
+    // Column 1: Answer Calls
+    drawPanel(window_, sf::FloatRect({colXs[0], colY}, {colW, colH}), COLOR_PAPER_ALT, sf::Color(156, 138, 110, 255), 1.5f);
+    drawFittedSprite(window_, assets_.getTexture("phone_ringing"),
+                     sf::FloatRect({colXs[0] + 48.0f, colY + 22.0f}, {140.0f, 114.0f}), 4.0f);
+    drawCenteredText(window_, "Answer Calls", uiBold, 18, COLOR_RED, colXs[0] + colW * 0.5f, colY + 150.0f);
+    drawWrappedText(window_, "Make choices for the city.", uiFont, 15, COLOR_INK,
+                    colXs[0] + 22.0f, colY + 186.0f, colW - 44.0f, 1.25f);
 
-    drawCenteredText(window_, "Press Space, Enter, or Esc to continue  (reopen anytime with ?)",
-                     italic, 13, COLOR_INK_MUTED, 640.0f, 492.0f);
-    btnCloseTutorial_.draw(window_, bold, 15);
+    // Column 2: Balance Stats
+    drawPanel(window_, sf::FloatRect({colXs[1], colY}, {colW, colH}), COLOR_PAPER_ALT, sf::Color(156, 138, 110, 255), 1.5f);
+    drawFittedSprite(window_, assets_.getTexture("icon_approval"),
+                     sf::FloatRect({colXs[1] + 28.0f, colY + 52.0f}, {54.0f, 54.0f}), 2.0f);
+    drawFittedSprite(window_, assets_.getTexture("icon_treasury"),
+                     sf::FloatRect({colXs[1] + 91.0f, colY + 52.0f}, {54.0f, 54.0f}), 2.0f);
+    drawFittedSprite(window_, assets_.getTexture("icon_personal"),
+                     sf::FloatRect({colXs[1] + 154.0f, colY + 52.0f}, {54.0f, 54.0f}), 2.0f);
+    drawCenteredText(window_, "Balance Stats", uiBold, 18, COLOR_RED, colXs[1] + colW * 0.5f, colY + 150.0f);
+    drawWrappedText(window_, "Avoid $0 Cash, 0% Approval, or Raid.", uiFont, 15, COLOR_INK,
+                    colXs[1] + 22.0f, colY + 186.0f, colW - 44.0f, 1.25f);
+
+    // Column 3: Survive 12 Months
+    drawPanel(window_, sf::FloatRect({colXs[2], colY}, {colW, colH}), COLOR_PAPER_ALT, sf::Color(156, 138, 110, 255), 1.5f);
+    drawFittedSprite(window_, assets_.getTexture("newspaper_idle"),
+                     sf::FloatRect({colXs[2] + 38.0f, colY + 26.0f}, {160.0f, 108.0f}), 4.0f);
+    drawCenteredText(window_, "Survive 12 Months", uiBold, 18, COLOR_RED, colXs[2] + colW * 0.5f, colY + 150.0f);
+    drawWrappedText(window_, "Win re-election or flee rich.", uiFont, 15, COLOR_INK,
+                    colXs[2] + 22.0f, colY + 186.0f, colW - 44.0f, 1.25f);
+
+    btnCloseTutorial_.draw(window_, uiBold, 17);
 }
 
-// Draws the incoming phone call overlay: caller portrait, speech text, and clickable choice cards.
+// Draws the phone call dialogue with Phoenix Wright / Ren'Py portrait slide + nameplate,
+// typewriter serif quote, live 15-second Urgent bar, Suzerain choice cards, and SIGNED stamp!
 void Game::renderEventDialogue() {
     if (!currentEvent_) {
         return;
     }
 
-    const sf::Font& font   = assets_.getSerifFont();
-    const sf::Font& bold   = assets_.getSerifBoldFont();
-    const sf::Font& italic = assets_.getSerifItalicFont();
+    const sf::Font& uiFont    = assets_.getUiFont();
+    const sf::Font& uiBold    = assets_.getUiBoldFont();
+    const sf::Font& serifFont = assets_.getSerifFont();
 
-    drawBackdropDim(205);
-    drawDoubleFrame(Layout::DIALOGUE_PANEL, sf::Color(32, 24, 18, 252), COLOR_GOLD_EDGE, COLOR_BRONZE, 2.5f);
+    drawBackdropDim(195);
+    drawDoubleFrame(Layout::DIALOGUE_PANEL, COLOR_WOOD_DARK,
+                    currentEvent_->isUrgent ? COLOR_RED : COLOR_GOLD_EDGE, COLOR_BRONZE, 2.5f, 8.0f);
 
-    // Caller portrait on the left
-    drawPanel(window_, Layout::DIALOGUE_PHOTO_MOUNT, COLOR_PAPER, sf::Color(92, 74, 52), 1.5f);
-    drawPanel(window_, Layout::DIALOGUE_PORTRAIT, sf::Color(42, 62, 90, 255), sf::Color(72, 58, 42), 1.5f);
-    drawFittedSprite(window_, assets_.getTexture(currentEvent_->portraitKey), Layout::DIALOGUE_PORTRAIT, 2.0f);
+    // Timed Urgent Crisis Countdown Bar across the top of the call panel
+    if (currentEvent_->isUrgent) {
+        const float frac = clamp(urgentTimer_ / Constants::URGENT_CALL_SECONDS, 0.0f, 1.0f);
+        const bool critical = (urgentTimer_ <= 5.0f);
+        sf::Color fillCol = sf::Color(210, 152, 46, 255);
+        if (critical) {
+            const bool flash = (static_cast<int>(elapsedSeconds_ * 6.0f) % 2 == 0);
+            fillCol = flash ? sf::Color(204, 40, 34, 255) : sf::Color(166, 28, 24, 255);
+        } else if (frac < 0.5f) {
+            fillCol = sf::Color(204, 104, 38, 255);
+        }
 
-    const float mountCenterX = Layout::DIALOGUE_PHOTO_MOUNT.position.x + Layout::DIALOGUE_PHOTO_MOUNT.size.x * 0.5f;
-    drawCenteredText(window_, toUpperAscii(currentEvent_->speakerName), bold, 16, COLOR_INK, mountCenterX, 336.0f, 212.0f);
-    drawCenteredText(window_, "INCOMING CALL", italic, 12, COLOR_INK_MUTED, mountCenterX, 360.0f);
+        drawPanel(window_, Layout::DIALOGUE_URGENT_BAR, sf::Color(24, 16, 14, 255),
+                  critical ? sf::Color(246, 128, 112, 255) : COLOR_RED, 1.5f);
+        if (frac > 0.0f) {
+            sf::RectangleShape barFill({(Layout::DIALOGUE_URGENT_BAR.size.x - 4.0f) * frac,
+                                        Layout::DIALOGUE_URGENT_BAR.size.y - 4.0f});
+            barFill.setPosition({Layout::DIALOGUE_URGENT_BAR.position.x + 2.0f,
+                                 Layout::DIALOGUE_URGENT_BAR.position.y + 2.0f});
+            barFill.setFillColor(fillCol);
+            window_.draw(barFill);
+        }
 
-    // Caller dialogue sheet on the right
-    drawPanel(window_, Layout::DIALOGUE_MEMO_SHEET, COLOR_PAPER, sf::Color(92, 74, 52), 1.5f);
-    const string callHeader = "PHONE CALL  |  " + toUpperAscii(monthName(city_.currentMonth))
-                            + " -- CALL " + to_string(city_.eventsCompletedInMonth + 1)
-                            + " OF " + to_string(targetEventsForCurrentQueue());
-    drawText(window_, callHeader, bold, 13, COLOR_RED, 368.0f, 121.0f);
-    drawRightText(window_, "Treasury: " + formatCurrency(city_.cityReserves) + "  |  Approval: " + to_string(city_.popularity) + "%",
-                  bold, 13, sf::Color(48, 38, 28), 1162.0f, 121.0f);
+        drawFittedSprite(window_, assets_.getTexture("icon_heat"),
+                         sf::FloatRect({Layout::DIALOGUE_URGENT_BAR.position.x + 8.0f,
+                                        Layout::DIALOGUE_URGENT_BAR.position.y + 3.0f},
+                                       {20.0f, 20.0f}), 0.0f);
 
-    drawRule(window_, 368.0f, 146.0f, 794.0f, 2.0f, COLOR_INK_RULE);
-    drawRule(window_, 368.0f, 150.0f, 794.0f, 1.0f, sf::Color(118, 98, 72));
-    drawWrappedText(window_, "\"" + currentEvent_->dialogueText + "\"",
-                    font, 21, COLOR_INK, 368.0f, 170.0f, Layout::DIALOGUE_MEMO_SHEET.size.x - 52.0f, 1.32f);
+        ostringstream oss;
+        oss << "URGENT CALL  ·  " << fixed << setprecision(1) << urgentTimer_ << "s left";
+        drawCenteredText(window_, oss.str(), uiBold, 13, sf::Color(255, 248, 236, 255),
+                         640.0f, Layout::DIALOGUE_URGENT_BAR.position.y + 4.0f);
+    }
 
-    drawRule(window_, 368.0f, 352.0f, 794.0f, 1.0f, sf::Color(168, 152, 124));
-    const string keyHint = "CHOOSE YOUR DECISION (OR PRESS 1-" + to_string(max<size_t>(1, choiceCards_.size())) + "):";
-    drawText(window_, keyHint, bold, 13, COLOR_INK_MUTED, 368.0f, 361.0f);
-    btnDialoguePreview_.draw(window_, bold, 11);
+    // Clean, grounded card entrance: whole portrait mount settles upward together (no floating/detaching box).
+    const float settleT = clamp(dialogueOpenTimer_ / 0.16f, 0.0f, 1.0f);
+    const float easeOut = 1.0f - (1.0f - settleT) * (1.0f - settleT);
+    const float settleOffsetY = round((1.0f - easeOut) * 10.0f);
 
+    sf::FloatRect photoMount    = Layout::DIALOGUE_PHOTO_MOUNT;
+    sf::FloatRect portraitRect  = Layout::DIALOGUE_PORTRAIT;
+    sf::FloatRect nameplateRect = Layout::DIALOGUE_NAMEPLATE;
+    photoMount.position.y    += settleOffsetY;
+    portraitRect.position.y  += settleOffsetY;
+    nameplateRect.position.y += settleOffsetY;
+
+    drawPanel(window_, photoMount, COLOR_PAPER, sf::Color(92, 74, 52, 255), 1.5f);
+    drawPanel(window_, portraitRect, sf::Color(45, 71, 107, 255), sf::Color(72, 58, 42, 255), 1.5f);
+    drawFittedSprite(window_, assets_.getTexture(currentEvent_->portraitKey), portraitRect, 2.0f);
+
+    // Overlapping nameplate badge at the bottom of the portrait
+    drawPanel(window_, nameplateRect, currentEvent_->isUrgent ? COLOR_RED : sf::Color(42, 32, 24, 255),
+              COLOR_GOLD_EDGE, 1.5f);
+    const bool isSpeaking = (!isTypewriterFinished() && !stampedChoiceIdx_);
+    drawCenteredText(window_, currentEvent_->speakerName, uiBold, 15, sf::Color(252, 246, 232, 255),
+                     nameplateRect.position.x + nameplateRect.size.x * 0.5f,
+                     nameplateRect.position.y + 8.0f, nameplateRect.size.x - (isSpeaking ? 38.0f : 16.0f));
+
+    // Subtle 3-bar audio level indicator on the right edge of the nameplate while the caller speaks
+    if (isSpeaking) {
+        const float baseX = nameplateRect.position.x + nameplateRect.size.x - 22.0f;
+        const float baseY = nameplateRect.position.y + nameplateRect.size.y - 10.0f;
+        for (int b = 0; b < 3; ++b) {
+            const float wave = 0.5f + 0.5f * sin(elapsedSeconds_ * 14.0f + static_cast<float>(b) * 1.9f);
+            const float barH = round(4.0f + wave * 9.0f);
+            sf::RectangleShape bar({3.0f, barH});
+            bar.setPosition({baseX + static_cast<float>(b) * 5.0f, baseY - barH});
+            bar.setFillColor(COLOR_GOLD_TEXT);
+            window_.draw(bar);
+        }
+    }
+
+    // Right dialogue sheet with Editorial Serif typewriter reveal
+    drawPanel(window_, Layout::DIALOGUE_MEMO_SHEET, COLOR_PAPER, sf::Color(92, 74, 52, 255), 1.5f);
+    const string callHeader = string(monthName(city_.currentMonth))
+                            + " · Call " + to_string(city_.eventsCompletedInMonth + 1)
+                            + " of " + to_string(targetEventsForCurrentQueue());
+    drawText(window_, callHeader, uiBold, 13, currentEvent_->isUrgent ? COLOR_RED : COLOR_INK_MUTED, 368.0f, 139.0f);
+    btnDialoguePreview_.draw(window_, uiBold, 11);
+
+    drawRule(window_, 368.0f, 168.0f, 794.0f, 1.5f, sf::Color(158, 140, 112, 255));
+
+    const size_t visibleChars = min(wrappedDialogueText_.getSize(), static_cast<size_t>(typewriterChars_));
+    sf::Text quoteText(serifFont, wrappedDialogueText_.substring(0, visibleChars), 21);
+    quoteText.setFillColor(COLOR_INK);
+    quoteText.setLineSpacing(1.32f);
+    quoteText.setPosition({368.0f, 184.0f});
+    window_.draw(quoteText);
+
+    const string bottomCue = !isTypewriterFinished()
+        ? "Click or press Space to skip"
+        : ("Choose a decision (1–" + to_string(max<size_t>(1, choiceCards_.size())) + ")");
+    drawText(window_, bottomCue, uiFont, 12, COLOR_INK_MUTED, 368.0f, 350.0f);
+
+    // Suzerain-style choice cards
     for (const ChoiceCard& card : choiceCards_) {
         card.draw(window_, assets_, city_, hideChoiceEffects_);
+    }
+
+    // Red SIGNED rubber-stamp slam animation over the selected choice card
+    if (stampedChoiceIdx_ && *stampedChoiceIdx_ < choiceCards_.size()) {
+        const ChoiceCard& stampedCard = choiceCards_[*stampedChoiceIdx_];
+        const sf::FloatRect& cardRect = stampedCard.bounds;
+        const bool hasGateBadge = (stampedCard.choice.minPopularity > 0 || stampedCard.choice.minReserves > 0);
+        const sf::Texture& stampTex = assets_.getTexture("stamp_signed");
+        const sf::Vector2u stSz = stampTex.getSize();
+        if (stSz.x > 0 && stSz.y > 0) {
+            const float slamT = clamp(stampTimer_ / 0.12f, 0.0f, 1.0f);
+            const float scaleFactor = 1.65f - 0.65f * slamT;
+            const float targetH = cardRect.size.y * 0.76f;
+            const float baseScale = targetH / static_cast<float>(stSz.y);
+            const float finalScale = baseScale * scaleFactor;
+
+            sf::Sprite stamp(stampTex);
+            stamp.setOrigin({static_cast<float>(stSz.x) * 0.5f, static_cast<float>(stSz.y) * 0.5f});
+            stamp.setScale({finalScale, finalScale});
+            stamp.setRotation(sf::degrees(-8.0f));
+            // Shift left when a right-side requirement badge ("Needs $40k") is present so they never collide.
+            const float stampOffsetX = hasGateBadge ? 224.0f : 132.0f;
+            stamp.setPosition({
+                round(cardRect.position.x + cardRect.size.x - stampOffsetX),
+                round(cardRect.position.y + cardRect.size.y * 0.5f)
+            });
+            window_.draw(stamp);
+        }
     }
 }
 
 void Game::renderStatusBanner() {
-    const sf::Font& font = assets_.getSerifFont();
-    const sf::Font& bold = assets_.getSerifBoldFont();
+    const sf::Font& uiFont = assets_.getUiFont();
+    const sf::Font& uiBold = assets_.getUiBoldFont();
 
     if (!statusBanner_.empty()) {
-        drawPanel(window_, Layout::STATUS_BANNER, sf::Color(55, 32, 18, 230), sf::Color(220, 165, 80), 1.0f);
-        drawText(window_, statusBanner_, font, 12, sf::Color(255, 230, 185), 20.0f, 696.0f);
+        drawPanel(window_, Layout::STATUS_BANNER, sf::Color(55, 32, 18, 255), sf::Color(220, 165, 80, 255), 1.0f);
+        drawText(window_, statusBanner_, uiFont, 12, sf::Color(255, 230, 185, 255), 20.0f, 697.0f);
     }
 
     if (audio_.isMuted()) {
-        drawPanel(window_, Layout::MUTE_BANNER, sf::Color(52, 22, 20, 235), sf::Color(218, 168, 86), 1.0f);
-        drawCenteredText(window_, (screen_ == ScreenState::MAIN_MENU) ? "AUDIO MUTED" : "AUDIO MUTED (M)",
-                         bold, 11, sf::Color(250, 234, 194), 1195.0f, 698.0f);
+        drawPanel(window_, Layout::MUTE_BANNER, sf::Color(72, 24, 22, 255), COLOR_GOLD_EDGE, 1.0f);
+        drawCenteredText(window_, (screen_ == ScreenState::MAIN_MENU) ? "Audio Muted" : "Audio Muted (M)",
+                         uiBold, 11, sf::Color(252, 238, 204, 255), 1195.0f, 697.0f);
     } else if (screen_ == ScreenState::OFFICE_HUB && !showTutorial_ && !statementModal_) {
-        drawPanel(window_, sf::FloatRect({1196.0f, 696.0f}, {72.0f, 20.0f}), sf::Color(20, 16, 12, 200), COLOR_BRONZE, 1.0f);
-        drawCenteredText(window_, "M: Mute", font, 11, sf::Color(198, 188, 168), 1232.0f, 698.0f);
+        drawPanel(window_, sf::FloatRect({1196.0f, 695.0f}, {72.0f, 20.0f}), COLOR_WOOD_DARK, COLOR_BRONZE, 1.0f);
+        drawCenteredText(window_, "M: Mute", uiFont, 11, sf::Color(202, 192, 174, 255), 1232.0f, 697.0f);
     }
 }

@@ -25,6 +25,7 @@ void CityState::resetNewTerm(const string& name, int slot) {
     corruptionHeat = Constants::START_HEAT;
     taxRateIndex = Constants::DEFAULT_TAX_RATE_INDEX;
     bondIssued = false;
+    deskActionCooldown = 0;
     flags.clear();
 }
 
@@ -111,6 +112,72 @@ bool CityState::issueEmergencyBond() {
     return true;
 }
 
+// Strategic desk actions (Public Rally / Backroom Deal) share a 3-month cooldown.
+bool CityState::canUseDeskAction() const {
+    return deskActionCooldown == 0;
+}
+
+// Public Rally spends city funds for approval; blocked if it would drain the treasury to $0.
+bool CityState::canPerformPublicRally() const {
+    return canUseDeskAction() && cityReserves > Constants::RALLY_COST;
+}
+
+bool CityState::performPublicRally() {
+    if (!canPerformPublicRally()) {
+        return false;
+    }
+    cityReserves -= Constants::RALLY_COST;
+    popularity = clamp(
+        popularity + Constants::RALLY_POPULARITY_GAIN,
+        Constants::MIN_POPULARITY,
+        Constants::MAX_POPULARITY
+    );
+    deskActionCooldown = Constants::DESK_ACTION_COOLDOWN_MONTHS;
+    return true;
+}
+
+bool CityState::canPerformBackroomDeal() const {
+    return canUseDeskAction();
+}
+
+// Backroom Deal pads personal cash at the cost of hidden heat and a small approval dip.
+bool CityState::performBackroomDeal() {
+    if (!canPerformBackroomDeal()) {
+        return false;
+    }
+    personalBalance = max(0, personalBalance + Constants::DEAL_PERSONAL_GAIN);
+    corruptionHeat = clamp(
+        corruptionHeat + Constants::DEAL_HEAT_GAIN,
+        Constants::MIN_HEAT,
+        Constants::MAX_HEAT
+    );
+    popularity = clamp(
+        popularity + Constants::DEAL_POPULARITY_PENALTY,
+        Constants::MIN_POPULARITY,
+        Constants::MAX_POPULARITY
+    );
+    deskActionCooldown = Constants::DESK_ACTION_COOLDOWN_MONTHS;
+    return true;
+}
+
+// Hesitating until a timed urgent call expires costs approval and closes that call.
+void CityState::applyCallTimeout() {
+    popularity = clamp(
+        popularity + Constants::URGENT_TIMEOUT_POPULARITY_PENALTY,
+        Constants::MIN_POPULARITY,
+        Constants::MAX_POPULARITY
+    );
+    ++eventsCompletedInMonth;
+}
+
+// True when City Hall is under heavy pressure (triggers stormy office visuals and crisis tension).
+bool CityState::isCrisisState() const {
+    return corruptionHeat >= Constants::HEAT_CRISIS_MUSIC_THRESHOLD
+        || popularity <= Constants::CRISIS_APPROVAL_THRESHOLD
+        || cityReserves <= Constants::CRISIS_TREASURY_THRESHOLD
+        || currentMonth >= Constants::CRISIS_MUSIC_MONTH;
+}
+
 // Applies monthly taxes, upkeep, and approval changes, then moves to the next month.
 MonthlyStatement CityState::advanceMonth() {
     MonthlyStatement statement;
@@ -128,6 +195,12 @@ MonthlyStatement CityState::advanceMonth() {
         Constants::MIN_POPULARITY,
         Constants::MAX_POPULARITY
     );
+    // Public attention cools slightly each month if no new scandals break.
+    corruptionHeat = clamp(
+        corruptionHeat - Constants::MONTHLY_HEAT_DECAY,
+        Constants::MIN_HEAT,
+        Constants::MAX_HEAT
+    );
 
     statement.newReserves   = cityReserves;
     statement.newPopularity = popularity;
@@ -135,6 +208,9 @@ MonthlyStatement CityState::advanceMonth() {
     ++currentMonth;
     eventsCompletedInMonth = 0;
     monthQueue.clear();
+    if (deskActionCooldown > 0) {
+        --deskActionCooldown;
+    }
     return statement;
 }
 

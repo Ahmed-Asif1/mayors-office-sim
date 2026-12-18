@@ -57,7 +57,7 @@ const EndingInfo& endingInfo(EndingType type) {
     };
 
     switch (type) {
-        case EndingType::BANKRUPTCY:         return BANKRUPTCY_INFO;
+        case EndingType::BANKRUPTCY:         return BANKRUPTCY_INFO; // using enums to return the ending info for each ending type
         case EndingType::VOTED_OUT_EARLY:    return VOTED_OUT_EARLY_INFO;
         case EndingType::HOUSE_RAID:         return HOUSE_RAID_INFO;
         case EndingType::AIRPORT_ESCAPE:     return AIRPORT_ESCAPE_INFO;

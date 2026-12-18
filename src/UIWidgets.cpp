@@ -18,8 +18,9 @@ static float measureTextWidth(const string& str, const sf::Font& font, unsigned 
     if (str.empty()) {
         return 0.0f;
     }
-    sf::Text probe(font, str, size);
-    return probe.getLocalBounds().size.x;
+    sf::Text probe(font, toSfString(str), size);
+    const sf::FloatRect b = probe.getLocalBounds();
+    return b.size.x + b.position.x;
 }
 
 // Centers the text in the box. We subtract the bounds offset because SFML text
@@ -57,6 +58,15 @@ const char* monthName(int month) {
     return (month >= 1 && month <= 12) ? MONTH_NAMES[month - 1] : "Election Night";
 }
 
+// Turns month 1..12 into compact HUD labels ("Jan".."Dec").
+const char* monthShortName(int month) {
+    static constexpr const char* SHORT_NAMES[] = {
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+    };
+    return (month >= 1 && month <= 12) ? SHORT_NAMES[month - 1] : "Vote";
+}
+
 // Strips any leading "MAYOR " so typing "Mayor Adam" does not print "MAYOR MAYOR ADAM".
 string sanitizeMayorName(const string& rawName) {
     string cleaned = trimText(rawName);
@@ -68,18 +78,34 @@ string sanitizeMayorName(const string& rawName) {
     return cleaned;
 }
 
-// Formats a player name into a header like "MAYOR ADAM" (or "OFFICE OF THE MAYOR" if blank).
+// Formats a player name into a clean title like "Mayor Adam" (or "City Hall" if blank).
 string formatMayorTitle(const string& rawName) {
     const string cleaned = sanitizeMayorName(rawName);
     if (cleaned.empty() || toUpperAscii(cleaned) == "MAYOR") {
-        return "OFFICE OF THE MAYOR";
+        return "Office of the Mayor";
     }
-    return "MAYOR " + toUpperAscii(cleaned);
+    return "Mayor " + cleaned;
 }
 
 // Formats thousands for chart labels, e.g. 150 -> "$150k", -10 -> "-$10k".
 string formatShortK(int amountK) {
     return (amountK < 0) ? ("-$" + to_string(-amountK) + "k") : ("$" + to_string(amountK) + "k");
+}
+
+// Compact signed currency for choice pills and floating popups (e.g. "+$18k", "-$40k", "+$3.5k").
+string formatShortCurrencyDelta(int amount) {
+    if (amount == 0) {
+        return "$0";
+    }
+    const string sign = (amount > 0) ? "+" : "-";
+    const int absVal = abs(amount);
+    if (absVal >= 1000 && absVal % 1000 == 0) {
+        return sign + "$" + to_string(absVal / 1000) + "k";
+    }
+    if (absVal >= 1000 && absVal % 500 == 0) {
+        return sign + "$" + to_string(absVal / 1000) + ".5k";
+    }
+    return formatCurrency(amount, true);
 }
 
 // Wraps text to fit inside maxWidth using actual font widths, preserving '\n' breaks.
@@ -109,7 +135,6 @@ string wrapText(const string& s, const sf::Font& f, unsigned size, float maxWidt
         string currentLine;
 
         while (wordStream >> word) {
-            // A single word wider than the box won't fit on its own line, so break it by character.
             if (measureTextWidth(word, f, size) > maxWidth) {
                 if (!currentLine.empty()) {
                     result << currentLine << '\n';
@@ -167,9 +192,9 @@ void fitTextToWidth(sf::Text& text, float maxWidth, unsigned int minSize) {
     }
 
     if (currentWidth() > maxWidth) {
-        string s = text.getString().toAnsiString();
-        while (s.size() > 3 && currentWidth() > maxWidth) {
-            s.pop_back();
+        sf::String s = text.getString();
+        while (s.getSize() > 3 && currentWidth() > maxWidth) {
+            s.erase(s.getSize() - 1);
             text.setString(s + "...");
         }
     }
@@ -178,7 +203,7 @@ void fitTextToWidth(sf::Text& text, float maxWidth, unsigned int minSize) {
 void drawText(sf::RenderTarget& target, const string& str,
               const sf::Font& font, unsigned int size, sf::Color color,
               float x, float y, float maxWidth) {
-    sf::Text text(font, str, size);
+    sf::Text text(font, toSfString(str), size);
     text.setFillColor(color);
     if (maxWidth > 0.0f) {
         fitTextToWidth(text, maxWidth, 10);
@@ -190,7 +215,7 @@ void drawText(sf::RenderTarget& target, const string& str,
 void drawWrappedText(sf::RenderTarget& target, const string& str,
                      const sf::Font& font, unsigned int size, sf::Color color,
                      float x, float y, float maxWidth, float lineSpacing) {
-    sf::Text text(font, wrapText(str, font, size, maxWidth), size);
+    sf::Text text(font, toSfString(wrapText(str, font, size, maxWidth)), size);
     text.setFillColor(color);
     text.setLineSpacing(lineSpacing);
     text.setPosition({round(x), round(y)});
@@ -200,7 +225,7 @@ void drawWrappedText(sf::RenderTarget& target, const string& str,
 void drawCenteredText(sf::RenderTarget& target, const string& str,
                       const sf::Font& font, unsigned int size, sf::Color color,
                       float centerX, float y, float maxWidth) {
-    sf::Text text(font, str, size);
+    sf::Text text(font, toSfString(str), size);
     text.setFillColor(color);
     if (maxWidth > 0.0f) {
         fitTextToWidth(text, maxWidth, 10);
@@ -216,7 +241,7 @@ void drawCenteredText(sf::RenderTarget& target, const string& str,
 void drawRightText(sf::RenderTarget& target, const string& str,
                    const sf::Font& font, unsigned int size, sf::Color color,
                    float rightX, float y) {
-    sf::Text text(font, str, size);
+    sf::Text text(font, toSfString(str), size);
     text.setFillColor(color);
     const sf::FloatRect b = text.getLocalBounds();
     text.setPosition({
@@ -256,7 +281,6 @@ string formatCurrency(int amount, bool showPlus) {
     const long long absVal = llabs(static_cast<long long>(amount));
     const string digits = to_string(absVal);
 
-    // Insert commas from right to left every 3 digits, then reverse.
     string formatted;
     int count = 0;
     for (int i = static_cast<int>(digits.size()) - 1; i >= 0; --i) {
@@ -295,7 +319,7 @@ void drawRule(sf::RenderTarget& target, float x, float y, float width,
     target.draw(line);
 }
 
-// Draws a button using either the paper theme (overlays) or dark wood theme (menus/desk).
+// Draws a solid opaque button using either the paper theme (modals/overlays) or walnut theme (menus/desk).
 void Button::draw(sf::RenderTarget& target, const sf::Font& font, unsigned int charSize) const {
     sf::Color fill;
     sf::Color outline;
@@ -303,179 +327,251 @@ void Button::draw(sf::RenderTarget& target, const sf::Font& font, unsigned int c
 
     if (isPaperStyle) {
         if (!enabled) {
-            fill = sf::Color(222, 214, 194, 180);
-            outline = sf::Color(155, 142, 120);
-            textColor = sf::Color(145, 134, 116);
+            fill = sf::Color(220, 212, 192, 255);
+            outline = sf::Color(162, 148, 126, 255);
+            textColor = sf::Color(142, 132, 114, 255);
+        } else if (isReadyAction) {
+            fill = hovered ? sf::Color(36, 114, 58, 255) : sf::Color(28, 92, 46, 255);
+            outline = hovered ? sf::Color(20, 62, 32, 255) : sf::Color(22, 70, 36, 255);
+            textColor = sf::Color(250, 245, 232, 255);
+        } else if (isDanger) {
+            fill = hovered ? sf::Color(148, 32, 28, 255) : sf::Color(124, 28, 24, 255);
+            outline = sf::Color(72, 16, 14, 255);
+            textColor = sf::Color(250, 242, 232, 255);
         } else if (hovered) {
-            fill = sf::Color(44, 36, 28, 255);
-            outline = sf::Color(24, 18, 14);
-            textColor = sf::Color(246, 238, 218);
+            fill = sf::Color(46, 36, 28, 255);
+            outline = sf::Color(26, 20, 16, 255);
+            textColor = sf::Color(246, 238, 218, 255);
         } else {
             fill = sf::Color(232, 222, 198, 255);
-            outline = sf::Color(58, 48, 36);
-            textColor = sf::Color(32, 26, 20);
+            outline = sf::Color(74, 60, 44, 255);
+            textColor = sf::Color(30, 24, 18, 255);
         }
     } else {
-        fill = sf::Color(34, 26, 22, 245);
-        outline = sf::Color(172, 140, 82);
-        textColor = sf::Color(242, 234, 214);
+        fill = sf::Color(40, 31, 24, 255);
+        outline = sf::Color(168, 136, 78, 255);
+        textColor = sf::Color(242, 234, 216, 255);
 
         if (!enabled) {
-            fill = sf::Color(28, 24, 22, 220);
-            outline = sf::Color(108, 96, 80);
-            textColor = sf::Color(172, 164, 150);
+            fill = sf::Color(32, 27, 23, 255);
+            outline = sf::Color(94, 82, 68, 255);
+            textColor = sf::Color(148, 140, 128, 255);
         } else if (isReadyAction) {
-            fill = hovered ? sf::Color(36, 98, 52, 255) : sf::Color(26, 76, 40, 250);
-            outline = hovered ? sf::Color(250, 222, 128) : sf::Color(224, 186, 94);
-            textColor = sf::Color(252, 246, 226);
+            fill = hovered ? sf::Color(40, 114, 58, 255) : sf::Color(30, 92, 46, 255);
+            outline = hovered ? sf::Color(246, 218, 124, 255) : sf::Color(210, 178, 92, 255);
+            textColor = sf::Color(252, 248, 236, 255);
         } else if (isDanger) {
-            fill = hovered ? sf::Color(128, 32, 28, 250) : sf::Color(86, 24, 22, 242);
-            outline = hovered ? sf::Color(235, 188, 98) : sf::Color(185, 96, 82);
-            textColor = sf::Color(250, 238, 225);
+            fill = hovered ? sf::Color(142, 34, 28, 255) : sf::Color(106, 26, 22, 255);
+            outline = hovered ? sf::Color(238, 192, 102, 255) : sf::Color(192, 102, 84, 255);
+            textColor = sf::Color(252, 242, 234, 255);
         } else if (hovered) {
-            fill = sf::Color(56, 42, 32, 252);
-            outline = sf::Color(228, 188, 102);
-            textColor = sf::Color(255, 248, 228);
+            fill = sf::Color(58, 44, 34, 255);
+            outline = sf::Color(230, 190, 104, 255);
+            textColor = sf::Color(255, 248, 232, 255);
         }
     }
 
-    drawPanel(target, bounds, fill, outline, (hovered || isReadyAction) && enabled ? 2.5f : 1.5f);
+    drawPanel(target, bounds, fill, outline, (hovered || isReadyAction) && enabled ? 2.0f : 1.5f);
 
-    const float padX = 14.0f;
-    const string wrapped = wrapText(label, font, charSize, bounds.size.x - padX * 2.0f);
-    sf::Text text(font, wrapped, charSize);
+    const float padX = 12.0f;
+    sf::Text text(font, toSfString(label), charSize);
     text.setFillColor(textColor);
+    fitTextToWidth(text, bounds.size.x - padX * 2.0f, 10);
     centerTextInRect(text, bounds);
     target.draw(text);
 }
 
-// Draws a policy option card during a phone call: Roman numeral on the left,
-// choice text on top, stat previews on the bottom, and a [LOCKED] tag if unaffordable.
+// Draws one icon + number stat pill inside a ChoiceCard.
+static float drawStatPill(sf::RenderTarget& target, AssetManager& assets,
+                          const string& iconKey, const string& label,
+                          sf::Color pillFill, sf::Color pillBorder, sf::Color textCol,
+                          float x, float y, float height, unsigned int fontSize) {
+    const sf::Font& uiBold = assets.getUiBoldFont();
+    const float iconSize = height - 6.0f;
+    const float textW = measureTextWidth(label, uiBold, fontSize);
+    const float pillW = 8.0f + iconSize + 5.0f + textW + 10.0f;
+
+    drawPanel(target, sf::FloatRect({round(x), round(y)}, {round(pillW), height}),
+              pillFill, pillBorder, 1.0f);
+    drawFittedSprite(target, assets.getTexture(iconKey),
+                     sf::FloatRect({round(x + 6.0f), round(y + 3.0f)}, {iconSize, iconSize}), 0.0f);
+
+    sf::Text txt(uiBold, toSfString(label), fontSize);
+    txt.setFillColor(textCol);
+    const sf::FloatRect tb = txt.getLocalBounds();
+    txt.setPosition({
+        round(x + 6.0f + iconSize + 5.0f),
+        round(y + (height - tb.size.y) * 0.5f - tb.position.y)
+    });
+    target.draw(txt);
+    return pillW;
+}
+
+// Draws a Suzerain-style policy choice card: key number strip, crisp choice text,
+// icon-pill stat badges underneath, and graceful Blind Mode (omits stat row & centers text).
 void ChoiceCard::draw(sf::RenderTarget& target, AssetManager& assets, const CityState& city,
                       bool hideEffects) const {
-    const sf::Font& font   = assets.getSerifFont();
-    const sf::Font& bold   = assets.getSerifBoldFont();
-    const sf::Font& italic = assets.getSerifItalicFont();
+    const sf::Font& uiFont = assets.getUiFont();
+    const sf::Font& uiBold = assets.getUiBoldFont();
 
-    sf::Color paperFill(236, 228, 206, 255);
-    sf::Color borderCol(118, 98, 72);
+    sf::Color paperFill(240, 232, 212, 255);
+    sf::Color borderCol(132, 110, 80, 255);
     sf::Color titleInk = COLOR_INK;
-    sf::Color marginFill(218, 206, 178, 255);
+    sf::Color marginFill(222, 210, 184, 255);
 
     if (!enabled) {
-        paperFill  = sf::Color(212, 205, 190, 225);
-        borderCol  = sf::Color(145, 136, 122);
-        titleInk   = sf::Color(118, 110, 98);
-        marginFill = sf::Color(198, 190, 175, 225);
+        paperFill  = sf::Color(216, 209, 194, 255);
+        borderCol  = sf::Color(152, 142, 126, 255);
+        titleInk   = sf::Color(118, 110, 98, 255);
+        marginFill = sf::Color(202, 194, 178, 255);
     } else if (hovered) {
-        paperFill  = sf::Color(248, 242, 224, 255);
+        paperFill  = sf::Color(250, 245, 228, 255);
         borderCol  = COLOR_RED;
-        titleInk   = sf::Color(14, 10, 8);
+        titleInk   = sf::Color(14, 10, 8, 255);
         marginFill = COLOR_RED;
     }
 
-    drawPanel(target, bounds, paperFill, borderCol, hovered && enabled ? 2.0f : 1.0f);
+    drawPanel(target, bounds, paperFill, borderCol, hovered && enabled ? 2.0f : 1.5f);
 
-    // Left strip showing option number (I, II, III, IV)
-    const float indexColW = 52.0f;
+    // Left key-number strip (1, 2, 3, 4)
+    const float indexColW = 48.0f;
     sf::RectangleShape indexBox({indexColW, bounds.size.y - 2.0f});
     indexBox.setPosition({bounds.position.x + 1.0f, bounds.position.y + 1.0f});
     indexBox.setFillColor(marginFill);
     target.draw(indexBox);
     drawRule(target, bounds.position.x + indexColW, bounds.position.y + 1.0f, 1.0f, bounds.size.y - 2.0f, borderCol);
 
-    static constexpr const char* ROMAN_NUMERALS[] = { "I", "II", "III", "IV" };
-    const string numStr = (optionNumber >= 1 && optionNumber <= 4)
-        ? string(ROMAN_NUMERALS[optionNumber - 1]) : to_string(optionNumber);
-
-    sf::Text numTxt(bold, numStr, 20);
-    numTxt.setFillColor(hovered && enabled ? sf::Color(248, 240, 224)
-                        : (enabled ? sf::Color(48, 38, 28) : sf::Color(125, 116, 104)));
+    sf::Text numTxt(uiBold, to_string(optionNumber), 19);
+    numTxt.setFillColor(hovered && enabled ? sf::Color(250, 244, 230)
+                        : (enabled ? sf::Color(52, 42, 32) : sf::Color(128, 120, 108)));
     centerTextInRect(numTxt, sf::FloatRect(bounds.position, {indexColW, bounds.size.y}));
     target.draw(numTxt);
 
-    // Choice text on the top row (slightly tighter layout when 4 choices are shown)
-    const bool compact = (bounds.size.y <= 70.0f);
+    // Build concise requirement label if this option is gated or unaffordable
+    vector<string> gates;
+    if (choice.minPopularity > 0) gates.push_back("Needs " + to_string(choice.minPopularity) + "%");
+    if (choice.minReserves > 0)   gates.push_back("Needs " + formatShortK(choice.minReserves / 1000));
+    if (city.cityReserves + choice.deltaReserves <= 0 && choice.deltaReserves < 0) {
+        gates.push_back("Low Treasury");
+    }
+
+    string gateLabel;
+    for (size_t i = 0; i < gates.size(); ++i) {
+        if (i > 0) gateLabel += " · ";
+        gateLabel += gates[i];
+    }
+
+    const bool compact = (bounds.size.y <= 72.0f);
     const float textStartX = bounds.position.x + indexColW + 18.0f;
-    const float maxTitleW  = bounds.size.x - indexColW - 34.0f;
-    drawText(target, choice.choiceText, bold, compact ? 16 : 18, titleInk,
-             textStartX, bounds.position.y + (compact ? 7.0f : 10.0f), maxTitleW);
-    drawRule(target, textStartX, bounds.position.y + (compact ? 34.0f : 42.0f),
-             maxTitleW, 1.0f, sf::Color(188, 174, 148));
+    const float rightPad   = 18.0f;
+    const float gateBlockW = gateLabel.empty() ? 0.0f : (measureTextWidth(gateLabel, uiBold, 13) + (enabled ? 24.0f : 42.0f));
 
-    // Stat preview line on the bottom row (hidden in Blind Mode)
-    float curX = textStartX;
-    const float ledgerY = bounds.position.y + (compact ? 39.0f : 48.0f);
-    auto drawSeg = [&](const string& text, sf::Color col, const sf::Font& fnt) {
-        sf::Text seg(fnt, text, compact ? 13 : 14);
-        seg.setFillColor(enabled ? col : sf::Color(125, 118, 108));
-        seg.setPosition({round(curX), round(ledgerY)});
-        target.draw(seg);
-        const sf::FloatRect segBounds = seg.getLocalBounds();
-        curX += segBounds.size.x + segBounds.position.x;
-    };
-
-    const sf::Color inkGold(124, 82, 18);
-    drawSeg("Effects:  ", COLOR_INK_MUTED, bold);
-
+    // Graceful Blind Mode: omit stat row completely and vertically center choice text!
     if (hideEffects) {
-        drawSeg("[Hidden in Blind Mode]", COLOR_INK_MUTED, italic);
+        const float availW = bounds.size.x - indexColW - 36.0f - gateBlockW;
+        sf::Text titleTxt(uiBold, toSfString(choice.choiceText), compact ? 16 : 18);
+        titleTxt.setFillColor(titleInk);
+        fitTextToWidth(titleTxt, availW, 12);
+        const sf::FloatRect tb = titleTxt.getLocalBounds();
+        titleTxt.setPosition({
+            round(textStartX),
+            round(bounds.position.y + (bounds.size.y - tb.size.y) * 0.5f - tb.position.y)
+        });
+        target.draw(titleTxt);
     } else {
-        bool any = false;
+        const float maxTitleW = bounds.size.x - indexColW - 36.0f - gateBlockW;
+        drawText(target, choice.choiceText, uiBold, compact ? 16 : 18, titleInk,
+                 textStartX, bounds.position.y + (compact ? 8.0f : 12.0f), maxTitleW);
+
+        // Compact icon + number stat pills underneath
+        const float pillH = compact ? 22.0f : 24.0f;
+        const float pillY = bounds.position.y + (compact ? 38.0f : 48.0f);
+        const unsigned int pillFont = compact ? 12 : 13;
+        float curX = textStartX;
+        bool anyPill = false;
+
+        const sf::Color goodBg(222, 238, 224, 255);
+        const sf::Color goodBd(138, 184, 146, 255);
+        const sf::Color badBg (244, 224, 220, 255);
+        const sf::Color badBd (196, 134, 126, 255);
+        const sf::Color goldBg(246, 236, 206, 255);
+        const sf::Color goldBd(192, 158, 92, 255);
+        const sf::Color goldInk(126, 82, 16, 255);
+        const sf::Color muteBg(210, 204, 192, 255);
+        const sf::Color muteBd(164, 156, 144, 255);
+        const sf::Color muteInk(116, 108, 98, 255);
+
         if (choice.deltaPopularity != 0) {
-            any = true;
+            anyPill = true;
             const bool pos = (choice.deltaPopularity > 0);
-            drawSeg(string("Approval ") + (pos ? "+" : "") + to_string(choice.deltaPopularity) + "%",
-                    pos ? COLOR_GREEN : COLOR_RED, bold);
+            const string lbl = (pos ? "+" : "") + to_string(choice.deltaPopularity) + "%";
+            curX += drawStatPill(target, assets, "icon_approval", lbl,
+                                 enabled ? (pos ? goodBg : badBg) : muteBg,
+                                 enabled ? (pos ? goodBd : badBd) : muteBd,
+                                 enabled ? (pos ? COLOR_GREEN : COLOR_RED) : muteInk,
+                                 curX, pillY, pillH, pillFont) + 8.0f;
         }
         if (choice.deltaReserves != 0) {
-            if (any) drawSeg("   |   ", COLOR_INK_MUTED, font);
-            any = true;
-            drawSeg("Treasury " + formatCurrency(choice.deltaReserves, true),
-                    choice.deltaReserves > 0 ? COLOR_GREEN : COLOR_RED, bold);
+            anyPill = true;
+            const bool pos = (choice.deltaReserves > 0);
+            const string lbl = formatShortCurrencyDelta(choice.deltaReserves);
+            curX += drawStatPill(target, assets, "icon_treasury", lbl,
+                                 enabled ? (pos ? goodBg : badBg) : muteBg,
+                                 enabled ? (pos ? goodBd : badBd) : muteBd,
+                                 enabled ? (pos ? COLOR_GREEN : COLOR_RED) : muteInk,
+                                 curX, pillY, pillH, pillFont) + 8.0f;
         }
         if (choice.deltaPersonal != 0) {
-            if (any) drawSeg("   |   ", COLOR_INK_MUTED, font);
-            any = true;
-            drawSeg("Personal " + formatCurrency(choice.deltaPersonal, true),
-                    choice.deltaPersonal > 0 ? inkGold : COLOR_RED, bold);
+            anyPill = true;
+            const bool pos = (choice.deltaPersonal > 0);
+            const string lbl = formatShortCurrencyDelta(choice.deltaPersonal);
+            curX += drawStatPill(target, assets, "icon_personal", lbl,
+                                 enabled ? (pos ? goldBg : badBg) : muteBg,
+                                 enabled ? (pos ? goldBd : badBd) : muteBd,
+                                 enabled ? (pos ? goldInk : COLOR_RED) : muteInk,
+                                 curX, pillY, pillH, pillFont) + 8.0f;
         }
-        if (!any) {
-            drawSeg("No immediate money or approval change", COLOR_INK_MUTED, italic);
+        if (!anyPill) {
+            drawText(target, "No immediate stat change", uiFont, 13, COLOR_INK_MUTED, curX, pillY + 3.0f);
         }
     }
 
-    // Requirement or [LOCKED] tag on the right; moves to the top row if the bottom row is too wide.
-    vector<string> gates;
-    if (choice.minPopularity > 0) gates.push_back("Needs " + to_string(choice.minPopularity) + "% Approval");
-    if (choice.minReserves > 0)   gates.push_back("Needs " + formatCurrency(choice.minReserves) + " Treasury");
-    if (city.cityReserves + choice.deltaReserves <= 0 && choice.deltaReserves < 0) {
-        gates.push_back("Not enough Treasury");
-    }
+    // Requirement / Lock badge cleanly aligned on the right
+    if (!gateLabel.empty()) {
+        const float badgeH = 26.0f;
+        const float badgeY = round(bounds.position.y + (bounds.size.y - badgeH) * 0.5f);
+        const float textW  = measureTextWidth(gateLabel, uiBold, 12);
+        const float iconW  = enabled ? 0.0f : 20.0f;
+        const float badgeW = 10.0f + iconW + textW + 10.0f;
+        const float badgeX = round(bounds.position.x + bounds.size.x - rightPad - badgeW);
 
-    if (!gates.empty()) {
-        string gateText = enabled ? "[" : "[LOCKED: ";
-        for (size_t i = 0; i < gates.size(); ++i) {
-            if (i > 0) gateText += ", ";
-            gateText += gates[i];
+        drawPanel(target, sf::FloatRect({badgeX, badgeY}, {badgeW, badgeH}),
+                  enabled ? sf::Color(228, 220, 200, 255) : sf::Color(238, 218, 214, 255),
+                  enabled ? sf::Color(164, 148, 120, 255) : sf::Color(186, 108, 102, 255), 1.0f);
+
+        if (!enabled) {
+            drawFittedSprite(target, assets.getTexture("icon_lock"),
+                             sf::FloatRect({badgeX + 6.0f, badgeY + 4.0f}, {18.0f, 18.0f}), 0.0f);
         }
-        gateText += "]";
-
-        const float rightX = bounds.position.x + bounds.size.x - 16.0f;
-        const float gateW  = measureTextWidth(gateText, bold, 13);
-        const float gateY  = (rightX - gateW > curX + 16.0f) ? (ledgerY + 1.0f) : (bounds.position.y + 11.0f);
-        drawRightText(target, gateText, bold, 13, enabled ? COLOR_INK_MUTED : COLOR_RED, rightX, gateY);
+        sf::Text gTxt(uiBold, toSfString(gateLabel), 12);
+        gTxt.setFillColor(enabled ? COLOR_INK_MUTED : COLOR_RED);
+        const sf::FloatRect gb = gTxt.getLocalBounds();
+        gTxt.setPosition({
+            round(badgeX + 10.0f + iconW),
+            round(badgeY + (badgeH - gb.size.y) * 0.5f - gb.position.y)
+        });
+        target.draw(gTxt);
     }
 }
 
 // Draws a filled horizontal bar (green >= 55%, amber 30-54%, red < 30%).
 void StatBar::draw(sf::RenderTarget& target, const sf::Font& font) const {
-    drawPanel(target, bounds, sf::Color(18, 14, 12, 240), sf::Color(128, 106, 68), 1.0f);
+    drawPanel(target, bounds, sf::Color(20, 16, 13, 255), sf::Color(126, 104, 68, 255), 1.0f);
 
-    const float ratio = (max > 0) ? clamp(static_cast<float>(value) / static_cast<float>(max), 0.0f, 1.0f) : 0.0f;
-    sf::Color barColor(62, 148, 78);
-    if (ratio < 0.30f)      barColor = sf::Color(178, 52, 48);
-    else if (ratio < 0.55f) barColor = sf::Color(192, 144, 52);
+    const float ratio = (max > 0.0f) ? clamp(value / max, 0.0f, 1.0f) : 0.0f;
+    sf::Color barColor(56, 154, 78, 255);
+    if (ratio < 0.30f)      barColor = sf::Color(186, 54, 48, 255);
+    else if (ratio < 0.55f) barColor = sf::Color(204, 152, 52, 255);
 
     if (ratio > 0.0f) {
         sf::RectangleShape fill({(bounds.size.x - 4.0f) * ratio, bounds.size.y - 4.0f});
@@ -485,35 +581,38 @@ void StatBar::draw(sf::RenderTarget& target, const sf::Font& font) const {
     }
 
     if (!label.empty()) {
-        sf::Text txt(font, label + ": " + to_string(value) + "%", 14);
-        txt.setFillColor(sf::Color(244, 238, 224));
+        sf::Text txt(font, label + ": " + to_string(static_cast<int>(round(value))) + "%", 13);
+        txt.setFillColor(sf::Color(246, 240, 226, 255));
         centerTextInRect(txt, bounds);
         target.draw(txt);
     }
 }
 
-// Draws a clickable desk item (phone or newspaper): shadow, sprite, label plate, and floating badge.
+// Draws a clickable desk item (phone or newspaper): shadow, sprite, solid label plate, and alert badge.
 void Hotspot::draw(sf::RenderTarget& target, AssetManager& assets, float pulseSeconds) const {
-    // Contact shadow under the object (turns golden when hovered)
+    const sf::Font& uiBold = assets.getUiBoldFont();
+
+    // Contact shadow under the object
     sf::CircleShape shadow(bounds.size.x * 0.44f, 32);
     shadow.setScale({1.0f, 0.22f});
-    shadow.setFillColor(hovered ? sf::Color(235, 192, 92, 48) : sf::Color(8, 4, 2, 110));
+    shadow.setFillColor(hovered ? sf::Color(235, 192, 92, 64) : sf::Color(8, 4, 2, 120));
     shadow.setPosition({bounds.position.x + bounds.size.x * 0.06f, bounds.position.y + bounds.size.y - 25.0f});
     target.draw(shadow);
 
-    // Desk sprite (scales slightly up on hover, and shakes briefly when the phone rings)
+    // Desk sprite (scales slightly up on hover, shakes periodically when ringing)
     const sf::Texture& tex = assets.getTexture(spriteKey);
     sf::Sprite sprite(tex);
     const sf::Vector2u texSize = tex.getSize();
     if (texSize.x > 0 && texSize.y > 0) {
         const float baseScale = min(bounds.size.x / static_cast<float>(texSize.x),
                                     bounds.size.y / static_cast<float>(texSize.y));
-        const float scale = baseScale * (hovered ? 1.045f : 1.0f);
+        const float scale = baseScale * (hovered ? 1.05f : 1.0f);
         sprite.setScale({scale, scale});
 
         float shakeX = 0.0f;
-        if (glowing && spriteKey == "phone_idle" && fmod(pulseSeconds, 2.8f) < 0.35f) {
-            shakeX = sin(pulseSeconds * 26.0f) * 0.8f;
+        const bool isPhone = (spriteKey == "phone_ringing" || spriteKey == "phone_idle");
+        if (glowing && isPhone && fmod(pulseSeconds, 2.4f) < 0.36f) {
+            shakeX = sin(pulseSeconds * 30.0f) * 1.4f;
         }
 
         sprite.setPosition({
@@ -523,32 +622,32 @@ void Hotspot::draw(sf::RenderTarget& target, AssetManager& assets, float pulseSe
     }
     target.draw(sprite);
 
-    // Label plate below the object
+    // Solid label plate below the object
     const sf::FloatRect plateRect({bounds.position.x - 8.0f, bounds.position.y + bounds.size.y + 4.0f},
                                   {bounds.size.x + 16.0f, 28.0f});
     drawPanel(target, plateRect,
-              hovered ? sf::Color(52, 38, 28, 248) : sf::Color(26, 20, 16, 238),
-              (glowing || hovered) ? sf::Color(224, 184, 92) : sf::Color(142, 116, 68), 1.5f);
+              hovered ? sf::Color(54, 40, 30, 255) : COLOR_WOOD_DARK,
+              (glowing || hovered) ? sf::Color(228, 188, 96, 255) : COLOR_BRONZE, 1.5f);
 
-    sf::Text capText(assets.getSerifBoldFont(), caption, 13);
-    capText.setFillColor((glowing || hovered) ? sf::Color(250, 234, 184) : COLOR_LIGHT_TEXT);
+    sf::Text capText(uiBold, toSfString(caption), 13);
+    capText.setFillColor((glowing || hovered) ? COLOR_GOLD_TEXT : COLOR_LIGHT_TEXT);
     centerTextInRect(capText, plateRect);
     target.draw(capText);
 
-    // Floating alert badge above the object (e.g. "RINGING (2)" or "BREAKING!")
+    // Floating alert badge above the object (e.g. "2 Calls" or "URGENT" or "Breaking")
     if (showBadge && !badgeText.empty()) {
-        const float bobY = sin(pulseSeconds * (urgentBadge ? 3.4f : 2.0f)) * (urgentBadge ? 1.8f : 1.0f);
-        const float badgeW = max(112.0f, measureTextWidth(badgeText, assets.getSerifBoldFont(), 12) + 24.0f);
+        const float bobY = sin(pulseSeconds * (urgentBadge ? 3.8f : 2.2f)) * (urgentBadge ? 2.0f : 1.2f);
+        const float badgeW = max(108.0f, measureTextWidth(badgeText, uiBold, 12) + 24.0f);
         const sf::FloatRect badgeRect(
-            {round(bounds.position.x + (bounds.size.x - badgeW) * 0.5f), round(bounds.position.y - 20.0f + bobY)},
+            {round(bounds.position.x + (bounds.size.x - badgeW) * 0.5f), round(bounds.position.y - 22.0f + bobY)},
             {badgeW, 24.0f}
         );
         drawPanel(target, badgeRect,
-                  urgentBadge ? sf::Color(156, 24, 22, 252) : COLOR_PAPER,
-                  urgentBadge ? sf::Color(248, 214, 128) : COLOR_RED, urgentBadge ? 2.0f : 1.5f);
+                  urgentBadge ? sf::Color(156, 26, 22, 255) : COLOR_PAPER,
+                  urgentBadge ? sf::Color(246, 214, 126, 255) : COLOR_RED, urgentBadge ? 2.0f : 1.5f);
 
-        sf::Text bText(assets.getSerifBoldFont(), badgeText, 12);
-        bText.setFillColor(urgentBadge ? sf::Color(252, 244, 224) : COLOR_RED);
+        sf::Text bText(uiBold, toSfString(badgeText), 12);
+        bText.setFillColor(urgentBadge ? sf::Color(252, 246, 232, 255) : COLOR_RED);
         centerTextInRect(bText, badgeRect);
         target.draw(bText);
     }

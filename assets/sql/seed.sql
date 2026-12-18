@@ -1,169 +1,179 @@
 BEGIN TRANSACTION;
 
 -- ============================================================================
--- EVENTS (43 Events across 12 Months: 26 Core + 17 Chained Callback Arcs)
+-- EVENTS (46 Events across 12 Months: 26 Core + 20 Chained / Urgent Arcs)
 -- Naming convention: event_id = month * 100 + sequence_order
 -- Portrait keys:
 --   Core: treasurer, secretary, police_chief, activist, mayor
---   Expansion: judge, union_boss, editor, mob_boss
+--   Expansion: judge, union_boss, editor, mob_boss, council_speaker, prosecutor
+-- is_urgent: 1 marks a 15-second timed crisis call
 -- ============================================================================
 
-INSERT INTO events (event_id, month, sequence_order, speaker_name, portrait_key, dialogue_text, required_flag, forbidden_flag) VALUES
+INSERT INTO events (event_id, month, sequence_order, speaker_name, portrait_key, dialogue_text, required_flag, forbidden_flag, is_urgent) VALUES
 -- MONTH 1
 (101, 1, 1, 'City Treasurer', 'treasurer',
- 'Welcome to City Hall, Mayor. Main Street is wrecked with winter potholes, and paving contractors are waiting in the lobby.',
- NULL, NULL),
+ 'Welcome to City Hall, Mayor. Main Street is torn up with potholes, and paving contractors are waiting outside.',
+ NULL, NULL, 0),
 (102, 1, 2, 'Chronicle Editor', 'editor',
- 'The Press Club wants an inaugural briefing before Monday''s edition. Are you opening City Hall''s books or keeping them shut?',
- NULL, NULL),
+ 'The Press Club wants an opening briefing before Monday. Are you opening City Hall''s books or keeping them shut?',
+ NULL, NULL, 0),
 
 -- MONTH 2 (Mutually Exclusive Chains from Month 1 + Core Events)
 (201, 2, 1, 'Chronicle Editor', 'editor',
- 'My desk pulled filings on your cousin''s paving firm. It incorporated two hours before you signed the check. Care to comment?',
- 'corrupt_roads', NULL),
+ 'My desk pulled filings on your cousin''s paving firm. It incorporated two hours before you signed the check.',
+ 'corrupt_roads', NULL, 0),
 (202, 2, 1, 'Labor Union Boss', 'union_boss',
  'Our crews finished Main Street under budget, Mayor. Let''s put those savings into an Eastside apprentice program.',
- 'honest_roads', NULL),
+ 'honest_roads', NULL, 0),
 (203, 2, 2, 'Community Activist', 'activist',
- 'Heating pipes burst in the Eastside housing towers last night. Families are freezing while landlords blame the city.',
- NULL, NULL),
+ 'Heating pipes just burst in the Eastside towers! Families are freezing right now while landlords blame the city.',
+ NULL, NULL, 1),
 (204, 2, 3, 'City Treasurer', 'treasurer',
- 'Our municipal bond auction closes at four. Wall Street underwriters offered a private kickback if we pick their high-fee bid.',
- NULL, NULL),
+ 'Our bond auction closes at four. Wall Street offered a private kickback if we take their high-fee bid.',
+ NULL, NULL, 0),
 (205, 2, 4, 'Don Moretti', 'mob_boss',
- 'Welcome to the big leagues, Mayor. Look kindly on my riverfront haulers, and I''ll keep job sites peaceful and drop cash on your desk.',
- NULL, NULL),
+ 'Look kindly on my riverfront haulers, Mayor. I''ll keep job sites quiet and drop cash on your desk.',
+ NULL, NULL, 0),
 
--- MONTH 3 (Dock Thefts + Landlord Lawsuit Callback + Casino Rezoning)
+-- MONTH 3 (Dock Thefts + Landlord Lawsuit / Council Budget Showdown + Casino Rezoning)
 (301, 3, 1, 'Police Chief', 'police_chief',
  'Cargo thefts are spiking at the docks. The union wants night patrols, while a syndicate offered cash to look away.',
- NULL, NULL),
+ NULL, NULL, 0),
 (302, 3, 2, 'City Judge', 'judge',
- 'Eastside tenants brought frozen pipes and your landlord waiver into my court. Do I order repairs, or stall the hearing?',
- 'slumlord_bribe', NULL),
+ 'Eastside tenants brought frozen pipes and your landlord waiver into court. Order repairs, or stall the hearing?',
+ 'slumlord_bribe', NULL, 0),
+(304, 3, 2, 'Council Speaker', 'council_speaker',
+ 'The Council floor is deadlocked on emergency transit funds! Roll call closes in minutes. What is your order?',
+ 'eastside_heated', 'slumlord_bribe', 1),
 (303, 3, 3, 'Secretary', 'secretary',
- 'A developer wants Riverside Park rezoned for a luxury casino. Their lobbyist left a consulting retainer on my desk.',
- NULL, NULL),
+ 'A developer wants Riverside Park rezoned for a luxury casino. Their lobbyist left a fat retainer on my desk.',
+ NULL, NULL, 0),
 
 -- MONTH 4 (Sunshine Subpoena vs Open-Press Audit + Reservoir + Traffic)
 (401, 4, 1, 'City Judge', 'judge',
- 'The Chronicle sued under the Sunshine Law for your sealed road contracts. My disclosure subpoena is ready to sign.',
- 'reporter_blocked', NULL),
+ 'The Chronicle sued under the Sunshine Law for your sealed road contracts. My disclosure subpoena is ready.',
+ 'reporter_blocked', NULL, 0),
 (402, 4, 1, 'City Treasurer', 'treasurer',
- 'Since you opened our books in January, auditors found an idle city garage. We can convert it, auction the trucks, or sell the lot.',
- 'open_press', 'reporter_blocked'),
+ 'Since you opened our books, auditors found an idle city garage. Convert it, auction the trucks, or flip the lot?',
+ 'open_press', 'reporter_blocked', 0),
 (403, 4, 2, 'Community Activist', 'activist',
- 'Spring rain washed factory runoff into our reservoir. New filters cost a fortune, and the plant owner wants the lab report sealed.',
- NULL, NULL),
+ 'Factory runoff hit our reservoir overnight. New filters cost a fortune, and the plant owner wants the lab report sealed.',
+ NULL, NULL, 0),
 (404, 4, 3, 'Police Chief', 'police_chief',
- 'Downtown shopkeepers are furious about gridlock. We can upgrade signals, sell curb permits, or stagger city shifts.',
- NULL, NULL),
+ 'Downtown shops are furious about gridlock. Upgrade traffic signals, sell curb permits, or stagger city shifts?',
+ NULL, NULL, 0),
 
 -- MONTH 5 (Clean Water Settlement Callback + Sanitation Strike + Summer Harbor Festival)
 (500, 5, 1, 'City Treasurer', 'treasurer',
  'That factory lawsuit paid off with a fat settlement. Now a bottler wants cheap South Ward water rights.',
- 'clean_water', NULL),
+ 'clean_water', NULL, 0),
 (501, 5, 2, 'Labor Union Boss', 'union_boss',
- 'Sanitation drivers parked garbage trucks across Broadway. They want safer hydraulic lifts before July heat hits.',
- NULL, NULL),
+ 'Sanitation crews parked garbage trucks across Broadway. They want safe hydraulic lifts before July heat hits.',
+ NULL, NULL, 0),
 (502, 5, 3, 'Secretary', 'secretary',
- 'Summer Harbor Festival bids close at five. Caterers and promoters are packing the lobby for a concession slot.',
- NULL, NULL),
+ 'Summer Harbor Festival bids close at five. Caterers and promoters are packing the lobby for a slot.',
+ NULL, NULL, 0),
 
--- MONTH 6 (Harbor Customs Callback + Developer Taxes + Heatwave)
+-- MONTH 6 (Harbor Customs / Prosecutor Council Probe + Developer Taxes + Heatwave)
 (601, 6, 1, 'Police Chief', 'police_chief',
- 'Waterfront smuggling tripled after you pulled patrols off Pier Four. Federal customs agents want to know who signed the order.',
- 'dock_kickback', NULL),
+ 'Smuggling tripled after you pulled Pier Four patrols. Federal customs agents want to know who signed the order.',
+ 'dock_kickback', NULL, 0),
+(605, 6, 1, 'Federal Prosecutor', 'prosecutor',
+ 'A ward aide just flipped on your March budget sweetener! Hand over Council records now, or face a subpoena.',
+ 'council_bribed', NULL, 1),
 (602, 6, 2, 'City Treasurer', 'treasurer',
- 'Three big developers owe months of overdue property taxes. Their lawyers are downstairs asking for quiet penalty waivers.',
- NULL, NULL),
+ 'Three big developers owe months of overdue taxes. Their lawyers are downstairs asking for quiet waivers.',
+ NULL, NULL, 0),
 (603, 6, 3, 'Community Activist', 'activist',
- 'This heatwave is frying the South Ward grid. Nursing homes need generators while factories demand priority power.',
- NULL, NULL),
+ 'This heatwave is frying the South Ward grid right now! Clinics need generators while factories demand power.',
+ NULL, NULL, 1),
 (604, 6, 1, 'Don Moretti', 'mob_boss',
- 'We had an understanding in February, Mayor. The Port Authority is leasing warehouses tonight, and my family expects no-bid papers.',
- 'mob_pact', NULL),
+ 'We had a deal in February, Mayor. The Port leases warehouses tonight, and my family expects no-bid papers.',
+ 'mob_pact', NULL, 0),
 
 -- MONTH 7 (Reservoir Lawsuit vs Casino LLC Probe + Police Audit + River Bridge)
 (701, 7, 1, 'City Judge', 'judge',
  'South Ward parents filed a class-action suit over those sealed water tests. Their chemists are ready to testify.',
- 'water_coverup', NULL),
+ 'water_coverup', NULL, 0),
 (702, 7, 1, 'Chronicle Editor', 'editor',
  'We traced two shell firms behind the Riverside Casino straight to your treasurer''s P.O. box. We print tomorrow.',
- 'casino_approved', 'water_coverup'),
+ 'casino_approved', 'water_coverup', 0),
 (703, 7, 2, 'Police Chief', 'police_chief',
- 'An ethics panel wants six months of precinct overtime logs and supplier receipts. Do we open the cabinets or stall?',
- NULL, NULL),
+ 'An ethics panel wants six months of precinct overtime logs and supplier receipts. Open the cabinets or stall?',
+ NULL, NULL, 0),
 (704, 7, 3, 'City Treasurer', 'treasurer',
- 'The main river bridge flunked inspection. Engineers want a steel overhaul before autumn freight trucks buckle the span.',
- NULL, NULL),
+ 'The main river bridge flunked inspection. Engineers want a steel overhaul before autumn freight buckles the span.',
+ NULL, NULL, 0),
 
--- MONTH 8 (Mob Haulers Scandal vs Union School Roof Volunteers + State Auditors)
+-- MONTH 8 (Mob Haulers Scandal vs Union School Roofs + Federal Grant Audit + State Auditors)
 (801, 8, 1, 'Chronicle Editor', 'editor',
- 'We photographed those unlicensed haulers you hired in May dumping city trash in Pine Creek marsh. We have their plates.',
- 'mob_haulers', NULL),
+ 'We caught your unlicensed haulers dumping city trash in Pine Creek marsh. We have the photos and plates.',
+ 'mob_haulers', NULL, 0),
 (802, 8, 1, 'Labor Union Boss', 'union_boss',
- 'You backed our sanitation crews in May, Mayor. Our roofers want to fix leaking school roofs at union discount.',
- 'sanitation_settled', 'mob_haulers'),
+ 'You backed our sanitation crews in May, Mayor. Our roofers want to fix leaking school roofs at a discount.',
+ 'sanitation_settled', 'mob_haulers', 0),
+(805, 8, 2, 'Federal Prosecutor', 'prosecutor',
+ 'Federal grant auditors flagged city union receipts! Sign full disclosure before five, or we freeze your funds.',
+ 'sanitation_settled', 'mob_haulers', 1),
 (803, 8, 2, 'Community Activist', 'activist',
- 'Parents and teachers are rallying outside with buckets from flooded classrooms. School roofs are rotting before fall.',
- NULL, 'sanitation_settled'),
+ 'Parents and teachers are outside with buckets from flooded classrooms. School roofs are rotting before fall.',
+ NULL, 'sanitation_settled', 0),
 (804, 8, 3, 'Secretary', 'secretary',
  'State auditors showed up unannounced to check our vouchers. A fixer offered to shred the messy folders tonight.',
- NULL, NULL),
+ NULL, NULL, 0),
 
--- MONTH 9 (Deep Customs Wiretap Repercussion + Freight Hub + Flooded Subway)
-(901, 9, 1, 'City Judge', 'judge',
- 'Federal prosecutors brought wiretaps linking City Hall phones to that Pier Four leak. They want a court monitor in your office.',
- 'tipped_smugglers', NULL),
+-- MONTH 9 (Federal Wiretap Prosecutor + Freight Hub + Flooded Subway)
+(901, 9, 1, 'Federal Prosecutor', 'prosecutor',
+ 'We have wiretaps linking City Hall phones to that Pier Four leak! Accept a court monitor right now, or fight us.',
+ 'tipped_smugglers', NULL, 1),
 (902, 9, 2, 'City Treasurer', 'treasurer',
- 'A logistics giant wants to build a freight hub on city land. They''ll pay top dollar if we skip environmental hearings.',
- NULL, NULL),
+ 'A logistics giant wants city land for a freight hub. They''ll pay top dollar if we skip clean-air hearings.',
+ NULL, NULL, 0),
 (903, 9, 3, 'Police Chief', 'police_chief',
- 'Storm surges flooded the lower subway tunnels at rush hour. Riders are stranded and engineers need heavy pumps now.',
- NULL, NULL),
+ 'Storm surges just flooded the subway at rush hour! Riders are trapped and engineers need heavy pumps now.',
+ NULL, NULL, 1),
 
--- MONTH 10 (Shredded Vouchers Grand Jury Callback + Whistleblower Clerk + Final Fiscal Forecast)
-(1000, 10, 1, 'City Judge', 'judge',
- 'Plumbers pulled shredded voucher strips from your August cleanup out of the courthouse drain. Prosecutors want a contempt hearing.',
- 'files_shredded', NULL),
+-- MONTH 10 (Shredded Vouchers Prosecutor + Whistleblower Clerk + Council Speaker Budget)
+(1000, 10, 1, 'Federal Prosecutor', 'prosecutor',
+ 'Plumbers pulled your shredded audit vouchers out of the drain! Answer this contempt notice before noon.',
+ 'files_shredded', NULL, 1),
 (1001, 10, 2, 'Chronicle Editor', 'editor',
- 'A bitter finance clerk brought leaked contract memos into my newsroom. Give me a comment before Sunday, or they print as is.',
- NULL, NULL),
-(1002, 10, 3, 'City Treasurer', 'treasurer',
- 'Election Day is two months out. For the final budget, we can fund ward clinics, freeze hiring, or sell city parking lots.',
- NULL, NULL),
+ 'A bitter finance clerk brought leaked contract memos into my newsroom. Comment now, or they print Sunday.',
+ NULL, NULL, 0),
+(1002, 10, 3, 'Council Speaker', 'council_speaker',
+ 'Election Day is two months out. For the final budget: fund ward clinics, freeze hiring, or sell city lots?',
+ NULL, NULL, 0),
 (1003, 10, 2, 'Don Moretti', 'mob_boss',
- 'Funny how concrete trucks keep stalling near your rallies since February, Mayor. Ready to talk asphalt before November?',
- 'mob_refused', NULL),
+ 'Funny how concrete trucks keep stalling near your rallies, Mayor. Ready to talk asphalt before November?',
+ 'mob_refused', NULL, 0),
 
--- MONTH 11 (Salvage Subway Pumps Failure Callback + Civic Square Protests + Grand Hotel Gala)
+-- MONTH 11 (Salvage Subway Pumps Failure + Civic Square Protests + Grand Hotel Gala)
 (1100, 11, 1, 'Labor Union Boss', 'union_boss',
- 'Those painted-over scrap subway pumps you bought in September burned out in the freeze. Ten thousand commuters are stuck underground.',
- 'salvage_pumps', NULL),
+ 'Those painted-over scrap subway pumps you bought burned out in the freeze. Ten thousand commuters are stranded.',
+ 'salvage_pumps', NULL, 0),
 (1101, 11, 2, 'Police Chief', 'police_chief',
- 'Three thousand protesters packed Civic Square over utility hikes and City Hall rumors. News choppers are live overhead.',
- NULL, NULL),
+ 'Three thousand protesters just packed Civic Square! News choppers are live overhead. Give us your order now!',
+ NULL, NULL, 1),
 (1102, 11, 3, 'Secretary', 'secretary',
- 'Big donors and ward bosses are upstairs at the Grand Hotel gala. Each table wants a private promise before Election Day.',
- NULL, NULL),
+ 'Big donors and ward bosses are upstairs at the Grand Hotel gala. Every table wants a quiet promise before voting.',
+ NULL, NULL, 0),
 
 -- MONTH 12 (Crackdown Injunction vs Union Turnout Mobilization + Debate + Election Eve)
 (1201, 12, 1, 'City Judge', 'judge',
  'Civil rights lawyers filed an election-eve injunction over last month''s Civic Square batons. My ruling drops at dawn.',
- 'protest_crackdown', NULL),
+ 'protest_crackdown', NULL, 0),
 (1202, 12, 1, 'Labor Union Boss', 'union_boss',
  'You turned away corporate lobbyists at the Grand Hotel, Mayor. Union halls want to run free voter shuttles tomorrow.',
- 'clean_campaign', 'protest_crackdown'),
+ 'clean_campaign', 'protest_crackdown', 0),
 (1203, 12, 2, 'Community Activist', 'activist',
- 'The live mayoral debate starts in twenty minutes. Moderators plan to grill you on city debt, services, and backroom cash.',
- NULL, NULL),
+ 'The live mayoral debate starts in twenty minutes. Moderators plan to grill you on city debt and backroom deals.',
+ NULL, NULL, 0),
 (1204, 12, 3, 'Police Chief', 'police_chief',
- 'Polls open at dawn. Ward captains are calling in to ask how we''re handling ballot security and voter buses.',
- NULL, NULL);
+ 'Polls open at dawn. Ward captains are calling in about ballot security and election-day voter buses.',
+ NULL, NULL, 0);
 
 -- ============================================================================
--- CHOICES (3 to 4 choices per event = 137 choices across 43 events)
+-- CHOICES (3 to 4 choices per event = 146 choices across 46 events)
 -- Rules enforced by SeedCheck:
 -- 1. choice_id = event_id * 10 + choice_number
 -- 2. Narrative wording only in choice_text (NO digits, $, %, or [Requires tags)
@@ -666,7 +676,40 @@ INSERT INTO choices (choice_id, event_id, choice_text, min_popularity, min_reser
  'Job-site breakdowns stopped overnight after City Hall reshuffled midnight subcontracts.'),
 (10033, 1003, 'Reroute crews and save asphalt', 0, 0, -1, 4000, 0, 0, NULL,
  'CREWS STRETCH ASPHALT AMID DELAYS',
- 'Engineers shifted patching crews onto bus routes while concrete lagged.');
+ 'Engineers shifted patching crews onto bus routes while concrete lagged.'),
+
+-- Event 304: Council Speaker Emergency Budget Deadlock (Month 3, Urgent)
+(3041, 304, 'Back transit and clinic package', 0, 25000, 9, -25000, 0, -5, 'council_ally',
+ 'COUNCIL PASSES TRANSIT PACKAGE',
+ 'Buses and neighborhood clinics won fast funding after the Mayor broke the deadlock.'),
+(3042, 304, 'Slip ward chairs a sweetener', 0, 0, -4, -10000, 16000, 12, 'council_bribed',
+ 'SNAP COUNCIL VOTE RAISES EYEBROWS',
+ 'Holdout council members flipped overnight after a closed-door hallway meeting.'),
+(3043, 304, 'Table the vote, hold reserves', 0, 0, -1, 5000, 0, 0, NULL,
+ 'COUNCIL TABLES TRANSIT BUDGET BILL',
+ 'City Hall delayed new bus spending to keep spring reserves intact.'),
+
+-- Event 605: Federal Prosecutor Council Subpoena (Callback: council_bribed, Urgent)
+(6051, 605, 'Hand over council files today', 0, 0, 5, -15000, 0, -13, 'prosecutor_cooperated',
+ 'MAYOR HANDS RECORDS TO PROSECUTOR',
+ 'City Hall delivered unredacted ward memos before the federal deadline expired.'),
+(6052, 605, 'Pay fixer to bury invoices', 0, 0, -6, -10000, 15000, 15, 'prosecutor_obstructed',
+ 'PROSECUTOR FLAGS MISSING WARD FILES',
+ 'Federal investigators demanded explanations after key council invoices vanished.'),
+(6053, 605, 'Have city counsel seek delay', 0, 0, -2, 3500, 0, 4, NULL,
+ 'CITY LAWYERS SEEK SUBPOENA DELAY',
+ 'Outside counsel filed procedural motions to slow the federal records review.'),
+
+-- Event 805: Federal Prosecutor Grant Compliance Audit (Callback: sanitation_settled, Urgent)
+(8051, 805, 'Sign full federal disclosure pledge', 0, 0, 7, 12000, 0, -8, 'federal_cleared',
+ 'CITY CLEARS FEDERAL GRANT AUDIT',
+ 'Clean union receipts unlocked twelve thousand in bonus federal transit aid.'),
+(8052, 805, 'Skim consulting fee off grant', 0, 0, -6, 8000, 18000, 14, 'grant_skimmed',
+ 'WATCHDOGS QUESTION GRANT CONSULTING FEE',
+ 'Auditors spotted an unexplained broker payout wired off the federal transit check.'),
+(8053, 805, 'Return disputed lines calmly', 0, 0, 1, 4000, 0, -2, NULL,
+ 'TREASURY SETTLES FEDERAL GRANT LINES',
+ 'Clerks trimmed disputed invoices and closed the federal review without drama.');
 
 -- ============================================================================
 -- RUMORS (Hidden Corruption Heat Feedback Channel - Spec v2 Section 4.5 & 7)

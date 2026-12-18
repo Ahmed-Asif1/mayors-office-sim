@@ -1,13 +1,14 @@
 // Handles all SFML window, keyboard, and mouse events for every screen.
 // Connects to gameplay actions in src/Game.cpp.
 #include "Game.hpp"
+#include "Layout.hpp"
 
 using namespace std;
 
 // Polls SFML 3 window events and routes input to the active screen.
 // In SFML 3, pollEvent() returns std::optional<sf::Event>; we check its type with
 // event->is<...>() or extract its data pointer with event->getIf<...>().
-// Mouse clicks go through mapPixelToCoords so coordinates stay in 1280x720 even when resized.
+// Mouse clicks map through baseView_ so coordinates stay in 1280x720 even during resize or shake.
 void Game::handleEvents() {
     while (const optional event = window_.pollEvent()) {
         if (event->is<sf::Event::Closed>()) {
@@ -17,11 +18,11 @@ void Game::handleEvents() {
 
         if (const auto* resized = event->getIf<sf::Event::Resized>()) {
             applyLetterboxView(resized->size.x, resized->size.y);
-            mouseWorldPos_ = window_.mapPixelToCoords(sf::Mouse::getPosition(window_));
+            mouseWorldPos_ = window_.mapPixelToCoords(sf::Mouse::getPosition(window_), baseView_);
         }
 
         if (const auto* moved = event->getIf<sf::Event::MouseMoved>()) {
-            mouseWorldPos_ = window_.mapPixelToCoords(moved->position);
+            mouseWorldPos_ = window_.mapPixelToCoords(moved->position, baseView_);
         }
 
         if (const auto* entered = event->getIf<sf::Event::TextEntered>()) {
@@ -41,7 +42,7 @@ void Game::handleEvents() {
 
         if (const auto* mouseBtn = event->getIf<sf::Event::MouseButtonPressed>()) {
             if (mouseBtn->button == sf::Mouse::Button::Left) {
-                const sf::Vector2f clickPos = window_.mapPixelToCoords(mouseBtn->position);
+                const sf::Vector2f clickPos = window_.mapPixelToCoords(mouseBtn->position, baseView_);
                 mouseWorldPos_ = clickPos;
 
                 switch (screen_) {
@@ -114,6 +115,9 @@ void Game::handleKeyPressed(const sf::Event::KeyPressed& keyEvent) {
             }
             break;
         case ScreenState::MAIN_MENU:
+            if (key == sf::Keyboard::Key::Escape) {
+                confirmOverwriteMenu_ = false;
+            }
             break;
     }
 }
@@ -126,7 +130,7 @@ void Game::dismissStatementModal() {
     }
 }
 
-// Closes the 1-page How to Play overlay and rings the phone if starting a term with calls waiting.
+// Closes the visual How to Play overlay and rings the phone if starting a term with calls waiting.
 void Game::dismissTutorial() {
     showTutorial_ = false;
     audio_.playSfx("page_flip");
@@ -183,6 +187,7 @@ void Game::handleMainMenuTextEntered(char32_t unicode) {
     if (showTutorial_) {
         return;
     }
+    confirmOverwriteMenu_ = false;
     if (unicode == 8) {
         if (!mayorNameInput_.empty()) {
             mayorNameInput_.pop_back();
@@ -194,7 +199,7 @@ void Game::handleMainMenuTextEntered(char32_t unicode) {
     }
 }
 
-// Handles clicks on the 3 save slot cards and the Main Menu buttons.
+// Handles clicks on Save 1/2/3 cards and Main Menu buttons (including inline overwrite confirmation).
 void Game::handleMainMenuClick(sf::Vector2f mousePos) {
     if (showTutorial_) {
         if (btnCloseTutorial_.contains(mousePos)) {
@@ -206,6 +211,7 @@ void Game::handleMainMenuClick(sf::Vector2f mousePos) {
     for (int i = 0; i < 3; ++i) {
         const size_t idx = static_cast<size_t>(i);
         if (slotCardBounds_[idx].contains(mousePos)) {
+            confirmOverwriteMenu_ = false;
             if (selectedSlotId_ != i + 1) {
                 selectedSlotId_ = i + 1;
                 audio_.playSfx("page_flip");
@@ -218,13 +224,30 @@ void Game::handleMainMenuClick(sf::Vector2f mousePos) {
         }
     }
 
-    if (btnNewTerm_.contains(mousePos)) {
-        audio_.playSfx("stamp_thud");
-        startNewTerm();
-    } else if (btnContinue_.enabled && btnContinue_.contains(mousePos)) {
+    const SaveSlotSummary& sel = slotSummaries_[static_cast<size_t>(selectedSlotId_ - 1)];
+
+    if (sel.occupied && btnContinue_.enabled && btnContinue_.contains(mousePos)) {
+        confirmOverwriteMenu_ = false;
         audio_.playSfx("stamp_thud");
         continueTerm();
-    } else if (btnHowToPlay_.contains(mousePos)) {
+        return;
+    }
+
+    if (btnNewTerm_.contains(mousePos)) {
+        if (sel.occupied && !confirmOverwriteMenu_) {
+            // Require a second click before overwriting an existing save.
+            confirmOverwriteMenu_ = true;
+            audio_.playSfx("page_flip");
+            return;
+        }
+        audio_.playSfx("stamp_thud");
+        startNewTerm();
+        return;
+    }
+
+    confirmOverwriteMenu_ = false;
+
+    if (btnHowToPlay_.contains(mousePos)) {
         audio_.playSfx("page_flip");
         showTutorial_ = true;
     } else if (btnTogglePreview_.contains(mousePos)) {
@@ -237,7 +260,7 @@ void Game::handleMainMenuClick(sf::Vector2f mousePos) {
     }
 }
 
-// Handles clicks on the office desk: tax slider, telephone, newspaper, and bottom action buttons.
+// Handles clicks on the office desk: tax picker, desk actions, phone, newspaper, and action buttons.
 void Game::handleOfficeHubClick(sf::Vector2f mousePos) {
     if (showTutorial_) {
         if (btnCloseTutorial_.contains(mousePos)) {
@@ -272,6 +295,16 @@ void Game::handleOfficeHubClick(sf::Vector2f mousePos) {
         }
     }
 
+    if (city_.canPerformPublicRally() && btnDeskRally_.contains(mousePos)) {
+        onPublicRallyClicked();
+        return;
+    }
+
+    if (city_.canPerformBackroomDeal() && btnDeskDeal_.contains(mousePos)) {
+        onBackroomDealClicked();
+        return;
+    }
+
     if (phoneHotspot_.contains(mousePos)) {
         if (hasPendingCalls()) {
             openNextTelephoneEvent();
@@ -303,10 +336,15 @@ void Game::handleOfficeHubClick(sf::Vector2f mousePos) {
     }
 }
 
-// Handles clicks during a phone call: Blind Mode toggle or one of the enabled choice cards.
+// Handles clicks during a phone call: Blind Mode toggle, choice card stamp, or typewriter skip.
 void Game::handleDialogueClick(sf::Vector2f mousePos) {
     if (!currentEvent_) {
         screen_ = ScreenState::OFFICE_HUB;
+        return;
+    }
+
+    // Lock input during the 0.36s rubber-stamp animation so choices cannot double-fire.
+    if (stampedChoiceIdx_) {
         return;
     }
 
@@ -318,15 +356,26 @@ void Game::handleDialogueClick(sf::Vector2f mousePos) {
 
     for (size_t i = 0; i < choiceCards_.size() && i < currentEvent_->choices.size(); ++i) {
         if (choiceCards_[i].enabled && choiceCards_[i].contains(mousePos)) {
-            onChoiceSelected(currentEvent_->choices[i]);
+            beginChoiceStamp(i);
             return;
         }
     }
+
+    // Clicking anywhere else while the caller is still typing finishes the line instantly.
+    if (!isTypewriterFinished()) {
+        typewriterChars_ = static_cast<float>(wrappedDialogueText_.getSize());
+    }
 }
 
-// Keyboard shortcuts during a phone call: 1-4 picks a choice, H toggles Blind Mode.
+// Keyboard shortcuts during a phone call: Space/Enter skips typewriter, 1-4 picks a choice, H toggles Blind Mode.
 void Game::handleDialogueKeyPress(sf::Keyboard::Key key) {
-    if (!currentEvent_) {
+    if (!currentEvent_ || stampedChoiceIdx_) {
+        return;
+    }
+    if (key == sf::Keyboard::Key::Space || key == sf::Keyboard::Key::Enter) {
+        if (!isTypewriterFinished()) {
+            typewriterChars_ = static_cast<float>(wrappedDialogueText_.getSize());
+        }
         return;
     }
     if (key == sf::Keyboard::Key::H) {
@@ -344,7 +393,7 @@ void Game::handleDialogueKeyPress(sf::Keyboard::Key key) {
     if (idx >= 0 && static_cast<size_t>(idx) < choiceCards_.size()) {
         const size_t choiceIdx = static_cast<size_t>(idx);
         if (choiceCards_[choiceIdx].enabled) {
-            onChoiceSelected(currentEvent_->choices[choiceIdx]);
+            beginChoiceStamp(choiceIdx);
         }
     }
 }

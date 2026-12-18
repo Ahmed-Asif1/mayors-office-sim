@@ -56,6 +56,7 @@ void Game::renderNewspaperView() {
     const sf::Font& font   = assets_.getSerifFont();
     const sf::Font& bold   = assets_.getSerifBoldFont();
     const sf::Font& italic = assets_.getSerifItalicFont();
+    const sf::Font& uiBold = assets_.getUiBoldFont();
 
     drawBackdropDim(215);
     drawDoubleFrame(Layout::NEWSPAPER_SHEET, COLOR_PAPER, COLOR_INK_RULE, sf::Color(118, 102, 78));
@@ -139,9 +140,9 @@ void Game::renderNewspaperView() {
     drawCenteredText(window_, ledger, bold, 12, COLOR_INK_MUTED, 640.0f, 591.0f, 860.0f);
 
     drawRule(window_, 196.0f, 624.0f, 888.0f, 2.0f, COLOR_INK_RULE);
-    btnNewsPrev_.draw(window_, bold, 14);
-    btnCloseNewspaper_.draw(window_, bold, 14);
-    btnNewsNext_.draw(window_, bold, 14);
+    btnNewsPrev_.draw(window_, uiBold, 14);
+    btnCloseNewspaper_.draw(window_, uiBold, 14);
+    btnNewsNext_.draw(window_, uiBold, 14);
 }
 
 // Picks the broadsheet banner label and accent color for each ending.
@@ -166,6 +167,7 @@ void Game::renderEndingScreen() {
     const sf::Font& font   = assets_.getSerifFont();
     const sf::Font& bold   = assets_.getSerifBoldFont();
     const sf::Font& italic = assets_.getSerifItalicFont();
+    const sf::Font& uiBold = assets_.getUiBoldFont();
     const EndingInfo& info = endingInfo(ending_);
     const auto [bannerLabel, accentCol] = endingBannerStyle(ending_);
 
@@ -244,7 +246,9 @@ void Game::renderEndingScreen() {
 
     const sf::Color heatCol = (city_.corruptionHeat >= Constants::HEAT_CORRUPT_ELECTION_MIN) ? COLOR_RED : COLOR_GREEN;
     drawDoubleFrame(Layout::ENDING_HEAT_BOX, COLOR_PAPER, heatCol, heatCol, 2.0f, 4.0f);
-    drawCenteredText(window_, "HIDDEN CORRUPTION REPORT", bold, 13, heatCol, 952.0f, 416.0f);
+    drawFittedSprite(window_, assets_.getTexture("icon_heat"),
+                     sf::FloatRect({804.0f, 412.0f}, {22.0f, 22.0f}), 0.0f);
+    drawCenteredText(window_, "HIDDEN CORRUPTION REPORT", bold, 13, heatCol, 962.0f, 416.0f);
     drawCenteredText(window_, "CORRUPTION HEAT: " + to_string(city_.corruptionHeat) + "%", bold, 22, heatCol, 952.0f, 442.0f);
 
     // Visual heat bar with 85% raid threshold tick
@@ -273,8 +277,8 @@ void Game::renderEndingScreen() {
     drawWrappedText(window_, heatVerdict, italic, 14, COLOR_INK, 808.0f, 506.0f, 288.0f, 1.24f);
 
     drawRule(window_, 148.0f, 622.0f, 984.0f, 2.0f, COLOR_INK_RULE);
-    btnEndingMenu_.draw(window_, bold, 14);
-    btnEndingArchives_.draw(window_, bold, 14);
+    btnEndingMenu_.draw(window_, uiBold, 14);
+    btnEndingArchives_.draw(window_, uiBold, 14);
 }
 
 // Plots approval % (left axis, green) and city treasury $k (right axis, blue) over M0..M12.
@@ -372,14 +376,15 @@ void Game::renderEndingChart(sf::FloatRect chartRect) {
 
 // Draws the Past Terms Archive showing finished runs from SQLite with Delete and Clear All buttons.
 void Game::renderArchivesView() {
-    const sf::Font& font   = assets_.getSerifFont();
-    const sf::Font& bold   = assets_.getSerifBoldFont();
-    const sf::Font& italic = assets_.getSerifItalicFont();
+    const sf::Font& uiFont    = assets_.getUiFont();
+    const sf::Font& uiBold    = assets_.getUiBoldFont();
+    const sf::Font& serifBold = assets_.getSerifBoldFont();
+    const sf::Font& italic    = assets_.getSerifItalicFont();
 
-    drawBackdropDim(220);
-    drawDoubleFrame(Layout::ARCHIVES_SHEET, COLOR_PAPER, COLOR_INK_RULE, sf::Color(118, 102, 78));
+    drawBackdropDim(215);
+    drawDoubleFrame(Layout::ARCHIVES_SHEET, COLOR_PAPER, COLOR_INK_RULE, sf::Color(118, 102, 78, 255));
 
-    drawCenteredText(window_, "PAST TERMS ARCHIVE", bold, 25, COLOR_INK, 640.0f, 52.0f);
+    drawCenteredText(window_, "PAST TERMS ARCHIVE", serifBold, 26, COLOR_INK, 640.0f, 50.0f);
     drawRule(window_, 132.0f, 92.0f, 1016.0f, 2.0f, COLOR_INK_RULE);
     drawRule(window_, 132.0f, 96.0f, 1016.0f, 1.0f, COLOR_INK_RULE);
 
@@ -394,29 +399,29 @@ void Game::renderArchivesView() {
         for (int i = startIdx; i < endIdx; ++i) {
             const RunRecord& r = pastRunsCache_[static_cast<size_t>(i)];
             drawPanel(window_, sf::FloatRect({Layout::ARCHIVES_ROW_X, curY}, {Layout::ARCHIVES_ROW_W, Layout::ARCHIVES_ROW_H}),
-                      COLOR_PAPER_ALT, sf::Color(128, 110, 82), 1.0f);
+                      COLOR_PAPER_ALT, sf::Color(128, 110, 82, 255), 1.0f);
 
-            const string title = "Run #" + to_string(r.runId) + "  |  " + formatMayorTitle(r.mayorName) + "  --  " + r.endingTitle;
-            drawText(window_, title, bold, 16, COLOR_RED, 148.0f, curY + 11.0f, 868.0f);
+            const string title = "#" + to_string(r.runId) + " · " + formatMayorTitle(r.mayorName) + " — " + r.endingTitle;
+            drawText(window_, title, uiBold, 15, COLOR_RED, 148.0f, curY + 10.0f, 868.0f);
 
             const string stats = "Term: " + to_string(r.monthsSurvived) + "/" + to_string(Constants::MAX_MONTHS) + " Mo"
-                               + "   |   Approval: " + to_string(r.finalPopularity) + "%"
-                               + "   |   Treasury: " + formatCurrency(r.finalReserves)
-                               + "   |   Personal: " + formatCurrency(r.finalPersonal)
-                               + "   |   Heat: " + to_string(r.finalHeat) + "%"
-                               + "   |   " + r.completedAt;
-            drawText(window_, stats, font, 14, COLOR_INK, 148.0f, curY + 44.0f, 984.0f);
+                               + "  ·  Approval: " + to_string(r.finalPopularity) + "%"
+                               + "  ·  Treasury: " + formatCurrency(r.finalReserves)
+                               + "  ·  Personal: " + formatCurrency(r.finalPersonal)
+                               + "  ·  Heat: " + to_string(r.finalHeat) + "%"
+                               + "  ·  " + r.completedAt;
+            drawText(window_, stats, uiFont, 13, COLOR_INK, 148.0f, curY + 44.0f, 984.0f);
             curY += Layout::ARCHIVES_ROW_STEP_Y;
         }
 
         for (const auto& [runId, btn] : archiveDeleteButtons_) {
-            btn.draw(window_, bold, 12);
+            btn.draw(window_, uiBold, 12);
         }
     }
 
     drawRule(window_, 132.0f, 622.0f, 1016.0f, 2.0f, COLOR_INK_RULE);
-    btnArchivesPrev_.draw(window_, bold, 13);
-    btnArchivesClear_.draw(window_, bold, 13);
-    btnArchivesBack_.draw(window_, bold, 13);
-    btnArchivesNext_.draw(window_, bold, 13);
+    btnArchivesPrev_.draw(window_, uiBold, 13);
+    btnArchivesClear_.draw(window_, uiBold, 13);
+    btnArchivesBack_.draw(window_, uiBold, 13);
+    btnArchivesNext_.draw(window_, uiBold, 13);
 }

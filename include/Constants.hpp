@@ -29,8 +29,9 @@ namespace Constants {
     constexpr int MIN_HEAT              = 0;
     constexpr int MAX_HEAT              = 100;
 
-    // Monthly upkeep and tax rate levels (0 = Very Low .. 4 = Austerity)
+    // Monthly upkeep, heat decay, and tax rate levels (0 = Very Low .. 4 = Austerity)
     constexpr int MONTHLY_UPKEEP            = 8000;
+    constexpr int MONTHLY_HEAT_DECAY        = 2; // Public scrutiny cools slightly each month
     constexpr int NUM_TAX_RATES             = 5;
     constexpr int DEFAULT_TAX_RATE_INDEX    = 2;
     constexpr const char* TAX_RATE_NAMES[]       = { "Very Low", "Low", "Standard", "High", "Austerity" };
@@ -45,7 +46,20 @@ namespace Constants {
     constexpr int BOND_EXTRA_UPKEEP       = 3000;
     constexpr int BOND_LOG_EVENT_ID       = 0;
 
-    // Thresholds for endings, fleeing, and crisis music
+    // Rare strategic desk actions (3-month cooldown)
+    constexpr int DESK_ACTION_COOLDOWN_MONTHS = 3;
+    constexpr int RALLY_COST                  = 15000;
+    constexpr int RALLY_POPULARITY_GAIN       = 6;
+    constexpr int DEAL_PERSONAL_GAIN          = 14000;
+    constexpr int DEAL_HEAT_GAIN              = 10;
+    constexpr int DEAL_POPULARITY_PENALTY     = -3;
+    constexpr int DESK_ACTION_LOG_EVENT_ID    = 0;
+
+    // Timed urgent crisis calls
+    constexpr float URGENT_CALL_SECONDS               = 15.0f;
+    constexpr int   URGENT_TIMEOUT_POPULARITY_PENALTY = -5;
+
+    // Thresholds for endings, fleeing, crisis visuals, and crisis music
     constexpr int HEAT_HOUSE_RAID_THRESHOLD     = 85;
     constexpr int HEAT_FLIGHT_CAUGHT_THRESHOLD  = 75;
     constexpr int HEAT_CRISIS_MUSIC_THRESHOLD   = 60;
@@ -53,26 +67,35 @@ namespace Constants {
     constexpr int POPULARITY_REELECTION_MIN     = 55;
     constexpr int FLEE_MIN_BALANCE              = 120000;
     constexpr int CRISIS_MUSIC_MONTH            = 10;
+    constexpr int CRISIS_APPROVAL_THRESHOLD     = 20;
+    constexpr int CRISIS_TREASURY_THRESHOLD     = 25000;
+
+    // Dialogue pacing and tactile feedback timings
+    constexpr float TYPEWRITER_CHARS_PER_SEC = 55.0f;
+    constexpr float STAMP_ANIM_DURATION      = 0.36f;
+    constexpr float POPUP_LIFETIME_SECONDS   = 1.6f;
 
     // Heat levels that trigger newspaper rumor warnings
     constexpr int RUMOR_TIERS[] = { 20, 40, 60, 75 };
     constexpr int NUM_RUMOR_TIERS = 4;
 
     // Clickable desk areas in 1280x720 virtual coordinates
-    constexpr float PHONE_HOTSPOT_X     = 205.0f;
-    constexpr float PHONE_HOTSPOT_Y     = 462.0f;
-    constexpr float PHONE_HOTSPOT_W     = 175.0f;
-    constexpr float PHONE_HOTSPOT_H     = 140.0f;
+    constexpr float PHONE_HOTSPOT_X     = 186.0f;
+    constexpr float PHONE_HOTSPOT_Y     = 458.0f;
+    constexpr float PHONE_HOTSPOT_W     = 182.0f;
+    constexpr float PHONE_HOTSPOT_H     = 142.0f;
 
-    constexpr float NEWS_HOTSPOT_X      = 880.0f;
-    constexpr float NEWS_HOTSPOT_Y      = 468.0f;
-    constexpr float NEWS_HOTSPOT_W     = 205.0f;
-    constexpr float NEWS_HOTSPOT_H     = 134.0f;
+    constexpr float NEWS_HOTSPOT_X      = 898.0f;
+    constexpr float NEWS_HOTSPOT_Y      = 464.0f;
+    constexpr float NEWS_HOTSPOT_W      = 205.0f;
+    constexpr float NEWS_HOTSPOT_H      = 136.0f;
 
-    // Paths relative to the executable folder
+    // Paths relative to the executable folder (plus Windows sans-serif UI fonts)
     constexpr const char* DB_PATH                = "mayors_office.db";
     constexpr const char* SCHEMA_PATH            = "assets/sql/schema.sql";
     constexpr const char* SEED_PATH              = "assets/sql/seed.sql";
+    constexpr const char* UI_FONT_PATH           = "C:/Windows/Fonts/segoeui.ttf";
+    constexpr const char* UI_BOLD_FONT_PATH      = "C:/Windows/Fonts/segoeuib.ttf";
     constexpr const char* SERIF_FONT_PATH        = "assets/fonts/newspaper_serif.ttf";
     constexpr const char* SERIF_BOLD_FONT_PATH   = "assets/fonts/newspaper_bold.ttf";
     constexpr const char* SERIF_ITALIC_FONT_PATH = "assets/fonts/newspaper_italic.ttf";

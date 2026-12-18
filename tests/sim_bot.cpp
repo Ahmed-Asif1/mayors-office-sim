@@ -249,6 +249,34 @@ EndingType simulateSingleRun(const CachedCampaign& camp, BotPolicy policy,
             }
         }
 
+        // Exercise rare strategic desk actions (3-month cooldown) across policies
+        if (city.canUseDeskAction()) {
+            bool usedAction = false;
+            if (policy == BotPolicy::HONEST_REFORMER && city.popularity < 65 && city.cityReserves > 60000) {
+                usedAction = city.performPublicRally();
+            } else if (policy == BotPolicy::OFFSHORE_FLEE_LOW_HEAT && city.corruptionHeat <= 60) {
+                usedAction = city.performBackroomDeal();
+            } else if (policy == BotPolicy::BRAZEN_KLEPTOCRAT) {
+                usedAction = city.performBackroomDeal();
+            } else if (policy == BotPolicy::RANDOM_PLAY) {
+                uniform_int_distribution<int> actionRoll(1, 100);
+                const int roll = actionRoll(rng);
+                if (roll <= 12 && city.canPerformPublicRally()) {
+                    usedAction = city.performPublicRally();
+                } else if (roll > 12 && roll <= 22) {
+                    usedAction = city.performBackroomDeal();
+                }
+            }
+
+            if (usedAction) {
+                maxPersonalReached = max(maxPersonalReached, city.personalBalance);
+                const EndingType deskImmediate = city.evaluateImmediateEnding();
+                if (deskImmediate != EndingType::NONE) {
+                    return deskImmediate;
+                }
+            }
+        }
+
         city.advanceMonth();
         const EndingType upkeepImmediate = city.evaluateImmediateEnding();
         if (upkeepImmediate != EndingType::NONE) {

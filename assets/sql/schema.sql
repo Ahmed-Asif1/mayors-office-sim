@@ -8,7 +8,8 @@ CREATE TABLE IF NOT EXISTS events (
     portrait_key    TEXT NOT NULL,
     dialogue_text   TEXT NOT NULL,
     required_flag   TEXT DEFAULT NULL,
-    forbidden_flag  TEXT DEFAULT NULL
+    forbidden_flag  TEXT DEFAULT NULL,
+    is_urgent       INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS choices (
@@ -38,9 +39,10 @@ CREATE TABLE IF NOT EXISTS save_slots (
     personal_balance INTEGER NOT NULL,
     corruption_heat  INTEGER NOT NULL,
     active_flags     TEXT NOT NULL DEFAULT '',
-    tax_rate         INTEGER NOT NULL DEFAULT 2,
-    bond_issued      INTEGER NOT NULL DEFAULT 0,
-    updated_at       TEXT DEFAULT CURRENT_TIMESTAMP
+    tax_rate             INTEGER NOT NULL DEFAULT 2,
+    bond_issued          INTEGER NOT NULL DEFAULT 0,
+    desk_action_cooldown INTEGER NOT NULL DEFAULT 0,
+    updated_at           TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS decision_log (

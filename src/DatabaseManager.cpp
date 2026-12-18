@@ -42,7 +42,7 @@ static optional<string> columnOptionalText(sqlite3_stmt* handle, int col) {
     return val;
 }
 
-// Reads one row from an events SELECT query (columns 0..7) into an EventData struct.
+// Reads one row from an events SELECT query (columns 0..8) into an EventData struct.
 static EventData readEventRow(sqlite3_stmt* handle) {
     EventData ev;
     ev.eventId       = sqlite3_column_int(handle, 0);
@@ -53,6 +53,7 @@ static EventData readEventRow(sqlite3_stmt* handle) {
     ev.dialogueText  = columnText(handle, 5);
     ev.requiredFlag  = columnOptionalText(handle, 6);
     ev.forbiddenFlag = columnOptionalText(handle, 7);
+    ev.isUrgent      = (sqlite3_column_int(handle, 8) != 0);
     return ev;
 }
 
@@ -161,6 +162,7 @@ bool DatabaseManager::initialize(const string& schemaSqlPath, const string& seed
     // Add newer columns if opening a database file from an older build.
     bool hasTaxRate = false;
     bool hasBondIssued = false;
+    bool hasDeskCooldown = false;
     {
         SqlQuery query;
         if (prepare("PRAGMA table_info(save_slots);", query.handle)) {
@@ -168,6 +170,7 @@ bool DatabaseManager::initialize(const string& schemaSqlPath, const string& seed
                 const string colName = columnText(query.handle, 1);
                 if (colName == "tax_rate") hasTaxRate = true;
                 if (colName == "bond_issued") hasBondIssued = true;
+                if (colName == "desk_action_cooldown") hasDeskCooldown = true;
             }
         }
     }
@@ -176,6 +179,24 @@ bool DatabaseManager::initialize(const string& schemaSqlPath, const string& seed
     }
     if (!hasBondIssued) {
         executeSql("ALTER TABLE save_slots ADD COLUMN bond_issued INTEGER NOT NULL DEFAULT 0;");
+    }
+    if (!hasDeskCooldown) {
+        executeSql("ALTER TABLE save_slots ADD COLUMN desk_action_cooldown INTEGER NOT NULL DEFAULT 0;");
+    }
+
+    bool hasIsUrgent = false;
+    {
+        SqlQuery query;
+        if (prepare("PRAGMA table_info(events);", query.handle)) {
+            while (sqlite3_step(query.handle) == SQLITE_ROW) {
+                if (columnText(query.handle, 1) == "is_urgent") {
+                    hasIsUrgent = true;
+                }
+            }
+        }
+    }
+    if (!hasIsUrgent) {
+        executeSql("ALTER TABLE events ADD COLUMN is_urgent INTEGER NOT NULL DEFAULT 0;");
     }
 
     if (getTableRowCount("events") == 0) {
@@ -227,7 +248,7 @@ vector<EventData> DatabaseManager::getEventsForMonth(int month, const unordered_
     vector<EventData> result;
     const char* sql =
         "SELECT event_id, month, sequence_order, speaker_name, portrait_key,"
-        " dialogue_text, required_flag, forbidden_flag "
+        " dialogue_text, required_flag, forbidden_flag, is_urgent "
         "FROM events WHERE month = ? ORDER BY sequence_order ASC, event_id ASC;";
 
     {
@@ -256,7 +277,7 @@ vector<EventData> DatabaseManager::getEventsForMonth(int month, const unordered_
 optional<EventData> DatabaseManager::getEventById(int eventId) {
     const char* sql =
         "SELECT event_id, month, sequence_order, speaker_name, portrait_key,"
-        " dialogue_text, required_flag, forbidden_flag "
+        " dialogue_text, required_flag, forbidden_flag, is_urgent "
         "FROM events WHERE event_id = ?;";
 
     optional<EventData> result;
@@ -282,7 +303,7 @@ vector<EventData> DatabaseManager::getAllEvents() {
     vector<EventData> events;
     const char* sql =
         "SELECT event_id, month, sequence_order, speaker_name, portrait_key,"
-        " dialogue_text, required_flag, forbidden_flag "
+        " dialogue_text, required_flag, forbidden_flag, is_urgent "
         "FROM events ORDER BY month ASC, sequence_order ASC, event_id ASC;";
 
     {
@@ -309,21 +330,22 @@ bool DatabaseManager::saveGame(const CityState& state) {
         INSERT INTO save_slots (
             slot_id, mayor_name, current_month, events_completed, queue_ids,
             popularity, city_reserves, personal_balance, corruption_heat,
-            active_flags, tax_rate, bond_issued, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            active_flags, tax_rate, bond_issued, desk_action_cooldown, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
         ON CONFLICT(slot_id) DO UPDATE SET
-            mayor_name       = excluded.mayor_name,
-            current_month    = excluded.current_month,
-            events_completed = excluded.events_completed,
-            queue_ids        = excluded.queue_ids,
-            popularity       = excluded.popularity,
-            city_reserves    = excluded.city_reserves,
-            personal_balance = excluded.personal_balance,
-            corruption_heat  = excluded.corruption_heat,
-            active_flags     = excluded.active_flags,
-            tax_rate         = excluded.tax_rate,
-            bond_issued      = excluded.bond_issued,
-            updated_at       = CURRENT_TIMESTAMP;
+            mayor_name           = excluded.mayor_name,
+            current_month        = excluded.current_month,
+            events_completed     = excluded.events_completed,
+            queue_ids            = excluded.queue_ids,
+            popularity           = excluded.popularity,
+            city_reserves        = excluded.city_reserves,
+            personal_balance     = excluded.personal_balance,
+            corruption_heat      = excluded.corruption_heat,
+            active_flags         = excluded.active_flags,
+            tax_rate             = excluded.tax_rate,
+            bond_issued          = excluded.bond_issued,
+            desk_action_cooldown = excluded.desk_action_cooldown,
+            updated_at           = CURRENT_TIMESTAMP;
     )SQL";
 
     SqlQuery query;
@@ -346,6 +368,7 @@ bool DatabaseManager::saveGame(const CityState& state) {
     sqlite3_bind_text(query.handle, 10, flagsCsv.c_str(), -1, SQLITE_TRANSIENT);
     sqlite3_bind_int(query.handle, 11, state.taxRateIndex);
     sqlite3_bind_int(query.handle, 12, state.bondIssued ? 1 : 0);
+    sqlite3_bind_int(query.handle, 13, state.deskActionCooldown);
 
     if (sqlite3_step(query.handle) != SQLITE_DONE) {
         lastError_ = sqlite3_errmsg(db_);
@@ -360,7 +383,7 @@ bool DatabaseManager::loadGame(CityState& state, int slotId) {
     const char* sql =
         "SELECT slot_id, mayor_name, current_month, events_completed, queue_ids,"
         " popularity, city_reserves, personal_balance, corruption_heat,"
-        " active_flags, tax_rate, bond_issued "
+        " active_flags, tax_rate, bond_issued, desk_action_cooldown "
         "FROM save_slots WHERE slot_id = ?;";
 
     SqlQuery query;
@@ -385,6 +408,7 @@ bool DatabaseManager::loadGame(CityState& state, int slotId) {
     state.deserializeFlags(columnText(query.handle, 9));
     state.setTaxRate(sqlite3_column_int(query.handle, 10));
     state.bondIssued             = (sqlite3_column_int(query.handle, 11) != 0);
+    state.deskActionCooldown     = max(0, sqlite3_column_int(query.handle, 12));
     return true;
 }
 

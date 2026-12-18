@@ -24,11 +24,11 @@ sf::Texture AssetManager::createFallbackTexture(const string& key) const {
     sf::Color fillColor(52, 78, 112);
     sf::Color borderColor(180, 155, 95);
 
-    if (key == "office_bg") {
+    if (key == "office_bg" || key == "office_bg_crisis") {
         width = Constants::WINDOW_WIDTH;
         height = Constants::WINDOW_HEIGHT;
         fillColor = sf::Color(36, 42, 54);
-    } else if (key == "phone_idle") {
+    } else if (key == "phone_idle" || key == "phone_ringing") {
         width = 200;
         height = 170;
         fillColor = sf::Color(60, 50, 35);
@@ -127,6 +127,51 @@ void AssetManager::ensureFontsLoaded() {
             serifItalicFont_ = serifFont_;
         }
     }
+
+    // Load crisp sans-serif UI fonts (Segoe UI on Windows, with Arial/DejaVu/serif fallbacks).
+    if (!uiFont_.openFromFile(Constants::UI_FONT_PATH)) {
+        const vector<string> uiFallbacks = {
+            "C:/Windows/Fonts/arial.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+        };
+        bool loaded = false;
+        for (const string& sysPath : uiFallbacks) {
+            if (uiFont_.openFromFile(sysPath)) {
+                loaded = true;
+                break;
+            }
+        }
+        if (!loaded) {
+            uiFont_ = serifFont_;
+        }
+    }
+
+    if (!uiBoldFont_.openFromFile(Constants::UI_BOLD_FONT_PATH)) {
+        const vector<string> uiBoldFallbacks = {
+            "C:/Windows/Fonts/arialbd.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+        };
+        bool loaded = false;
+        for (const string& sysPath : uiBoldFallbacks) {
+            if (uiBoldFont_.openFromFile(sysPath)) {
+                loaded = true;
+                break;
+            }
+        }
+        if (!loaded) {
+            uiBoldFont_ = uiFont_;
+        }
+    }
+}
+
+const sf::Font& AssetManager::getUiFont() {
+    ensureFontsLoaded();
+    return uiFont_;
+}
+
+const sf::Font& AssetManager::getUiBoldFont() {
+    ensureFontsLoaded();
+    return uiBoldFont_;
 }
 
 const sf::Font& AssetManager::getSerifFont() {

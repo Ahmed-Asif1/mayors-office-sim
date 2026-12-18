@@ -70,6 +70,7 @@ struct EventData {
     std::string dialogueText;
     std::optional<std::string> requiredFlag;
     std::optional<std::string> forbiddenFlag;
+    bool isUrgent = false;        // True for 15-second timed crisis calls
     std::vector<ChoiceData> choices;
 };
 

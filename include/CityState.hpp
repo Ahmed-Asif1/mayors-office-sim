@@ -26,6 +26,15 @@ public:
     bool canIssueEmergencyBond() const;
     bool issueEmergencyBond();
 
+    bool canUseDeskAction() const;
+    bool canPerformPublicRally() const;
+    bool performPublicRally();
+    bool canPerformBackroomDeal() const;
+    bool performBackroomDeal();
+
+    void applyCallTimeout();
+    bool isCrisisState() const;
+
     EndingType evaluateImmediateEnding() const;
     EndingType evaluateFlightEnding() const;
     EndingType evaluateElectionEnding() const;
@@ -50,6 +59,7 @@ public:
     int corruptionHeat = 0;          // Hidden from the HUD
     int taxRateIndex = 2;
     bool bondIssued = false;
+    int deskActionCooldown = 0;      // Months remaining before Public Rally / Backroom Deal unlocks again
     std::unordered_set<std::string> flags;
 };
 

@@ -15,6 +15,9 @@ public:
     const sf::Texture& getTexture(const std::string& key);
     bool hasTextureFile(const std::string& key) const;
 
+    const sf::Font& getUiFont();
+    const sf::Font& getUiBoldFont();
+
     const sf::Font& getSerifFont();
     const sf::Font& getSerifBoldFont();
     const sf::Font& getSerifItalicFont();
@@ -28,6 +31,8 @@ private:
     std::unordered_map<std::string, sf::Texture> textures_;
     std::unordered_set<std::string> fallbackKeys_;
 
+    sf::Font uiFont_;
+    sf::Font uiBoldFont_;
     sf::Font serifFont_;
     sf::Font serifBoldFont_;
     sf::Font serifItalicFont_;
