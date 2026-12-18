@@ -1,63 +1,83 @@
-// Stores the short code, newspaper headline, and epilogue paragraph for each of the 8 endings.
+// Stores the short code, newspaper headline, epilogue story, photo caption, and verdict tag
+// for each of the 8 endings. Keeping all ending text here makes it easy to rewrite stories
+// without touching game logic or drawing code.
 #include "Endings.hpp"
 
 const EndingInfo& endingInfo(EndingType type) {
     static const EndingInfo NONE_INFO = {
         "NONE",
         "Term in Progress",
-        "Your term at City Hall is still underway."
+        "Your term at City Hall is still underway.",
+        "City Hall at sunset.",
+        "IN OFFICE"
     };
     static const EndingInfo BANKRUPTCY_INFO = {
         "BANKRUPTCY",
         "CITY GOES BROKE; STATE STEPS IN",
-        "City Hall ran out of cash on payday, and checks for fire crews bounced before breakfast. "
-        "By noon, the Governor declared a fiscal emergency and took your keys."
+        "City Hall ran dry on payday, and checks for fire crews bounced before breakfast. "
+        "By noon, the Governor declared a fiscal emergency and took your keys.",
+        "Chained doors and spilled ledgers outside City Hall.",
+        "BANKRUPT"
     };
     static const EndingInfo VOTED_OUT_EARLY_INFO = {
         "VOTED_OUT_EARLY",
         "VOTERS RECALL MAYOR EARLY",
-        "Your approval hit zero and angry neighborhoods gathered recall signatures in two weeks. "
-        "Voters threw you out of City Hall months before Election Day."
+        "Your approval hit rock bottom and angry neighborhoods gathered recall signatures in two weeks. "
+        "Voters threw you out of City Hall months before Election Day.",
+        "Crowds gather on the City Hall steps demanding a recall.",
+        "RECALLED"
     };
     static const EndingInfo HOUSE_RAID_INFO = {
         "HOUSE_RAID",
         "FEDS RAID MAYOR'S HOME AT DAWN",
         "Federal marshals broke down your front door at 5:30 AM with indictments and bank ledgers. "
-        "They traced the kickbacks straight to your desk, and you left in handcuffs."
+        "They traced every kickback straight to your desk, and you left in handcuffs.",
+        "Federal agents lock down City Hall before sunrise.",
+        "INDICTED"
     };
     static const EndingInfo AIRPORT_ESCAPE_INFO = {
         "AIRPORT_ESCAPE",
         "MAYOR FLEES ON MIDNIGHT CHARTER",
         "With six figures offshore and bags in the trunk, your private plane cleared the runway before reporters arrived. "
-        "City Hall woke up to an empty desk while you had breakfast by the beach."
+        "City Hall woke up to an empty desk while you had breakfast by the beach.",
+        "A private charter lifts off into the rain after midnight.",
+        "ESCAPED"
     };
     static const EndingInfo CAUGHT_FLEEING_INFO = {
         "CAUGHT_FLEEING",
         "POLICE NAB MAYOR ON RUNWAY",
         "You made a run for the charter strip, but federal agents had already flagged your passport. "
-        "Police cruisers boxed in your sedan beside the stairs, and a judge denied bail."
+        "Cruisers boxed in your sedan beside the boarding stairs, and a judge denied bail.",
+        "Cruisers block the Mayor's sedan beside a waiting plane.",
+        "ARRESTED"
     };
     static const EndingInfo HONEST_REELECTION_INFO = {
         "HONEST_REELECTION",
         "REFORM MAYOR WINS SECOND TERM",
-        "You kept the city solvent, paved the streets, and kept the books open. "
-        "Working neighborhoods turned out in force and handed you a second term."
+        "You kept the city solvent, fixed the streets, and kept the books clean. "
+        "Working neighborhoods turned out in force and handed you a clear second term.",
+        "Supporters cheer on the City Hall steps on Election Night.",
+        "RE-ELECTED"
     };
     static const EndingInfo CORRUPT_REELECTION_INFO = {
         "CORRUPT_REELECTION",
         "MACHINE MAYOR HOLDS CITY HALL",
-        "Ribbon-cuttings and ward favors kept enough voters happy on Election Day. "
-        "Reporters are still digging through your files, but for now, you own this town."
+        "Ribbon-cuttings and backroom favors kept enough voters happy on Election Day. "
+        "Reporters are still digging through your files, but for now, you run this town.",
+        "Ward bosses toast another term behind closed doors.",
+        "MACHINE WINS"
     };
     static const EndingInfo VOTED_OUT_ELECTION_INFO = {
         "VOTED_OUT_ELECTION",
         "VOTERS OUST ONE-TERM MAYOR",
-        "You survived twelve months without a bankruptcy or a raid, but voters wanted someone new. "
-        "You gave a short concession speech and packed your desk before dawn."
+        "You survived twelve months without a bankruptcy or a raid, but voters wanted a fresh start. "
+        "You gave a short concession speech and packed up your desk before dawn.",
+        "One packed banker's box left in the darkened Mayor's Office.",
+        "DEFEATED"
     };
 
     switch (type) {
-        case EndingType::BANKRUPTCY:         return BANKRUPTCY_INFO; // using enums to return the ending info for each ending type
+        case EndingType::BANKRUPTCY:         return BANKRUPTCY_INFO;
         case EndingType::VOTED_OUT_EARLY:    return VOTED_OUT_EARLY_INFO;
         case EndingType::HOUSE_RAID:         return HOUSE_RAID_INFO;
         case EndingType::AIRPORT_ESCAPE:     return AIRPORT_ESCAPE_INFO;

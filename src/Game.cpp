@@ -480,6 +480,15 @@ void Game::updateDialogue(float dt) {
             static_cast<float>(wrappedDialogueText_.getSize()),
             typewriterChars_ + dt * Constants::TYPEWRITER_CHARS_PER_SEC
         );
+        // Play a soft typewriter key tap every 4 non-space characters while the caller speaks.
+        const size_t visibleNow = static_cast<size_t>(typewriterChars_);
+        if (visibleNow >= lastTypewriterTickChar_ + 4 && visibleNow > 0 && visibleNow <= wrappedDialogueText_.getSize()) {
+            const char32_t ch = wrappedDialogueText_[visibleNow - 1];
+            if (ch != U' ' && ch != U'\n') {
+                audio_.playSfx("typewriter_tick");
+                lastTypewriterTickChar_ = visibleNow;
+            }
+        }
     }
 
     if (stampedChoiceIdx_) {
@@ -497,6 +506,12 @@ void Game::updateDialogue(float dt) {
     // Countdown timed Urgent crisis calls while the player decides
     if (currentEvent_->isUrgent) {
         urgentTimer_ -= dt;
+        // Tick a soft pocket-watch click once per second during the final 5 seconds.
+        const int secLeft = static_cast<int>(ceil(urgentTimer_));
+        if (secLeft <= 5 && secLeft > 0 && secLeft != lastUrgentTickSec_) {
+            lastUrgentTickSec_ = secLeft;
+            audio_.playSfx("clock_tick");
+        }
         if (urgentTimer_ <= 0.0f) {
             urgentTimer_ = 0.0f;
             onUrgentCallTimedOut();
@@ -735,11 +750,20 @@ void Game::openNextTelephoneEvent() {
         21,
         Layout::DIALOGUE_MEMO_SHEET.size.x - 52.0f
     ));
-    dialogueOpenTimer_ = 0.0f;
-    typewriterChars_   = 0.0f;
-    urgentTimer_       = currentEvent_->isUrgent ? Constants::URGENT_CALL_SECONDS : 0.0f;
+    dialogueOpenTimer_      = 0.0f;
+    typewriterChars_        = 0.0f;
+    lastTypewriterTickChar_ = 0;
+    urgentTimer_            = currentEvent_->isUrgent ? Constants::URGENT_CALL_SECONDS : 0.0f;
+    lastUrgentTickSec_      = 6;
     stampedChoiceIdx_.reset();
-    stampTimer_        = 0.0f;
+    stampTimer_             = 0.0f;
+
+    // Switch music during high-stakes Prosecutor or timed Urgent calls for extra tension.
+    if (currentEvent_->portraitKey == "prosecutor") {
+        audio_.playMusic("prosecutor_theme.ogg");
+    } else if (currentEvent_->isUrgent) {
+        audio_.playMusic("urgent_call.ogg");
+    }
 
     choiceCards_.clear();
     const size_t numChoices = min<size_t>(currentEvent_->choices.size(), 4);
@@ -1045,8 +1069,13 @@ void Game::triggerEnding(EndingType ending, int monthsSurvived) {
             break;
     }
 
-    if (ending == EndingType::HONEST_REELECTION || ending == EndingType::AIRPORT_ESCAPE) {
+    // Match the ending music to the outcome: ballroom fanfare for victory, courtroom noir for arrests.
+    if (ending == EndingType::HONEST_REELECTION || ending == EndingType::CORRUPT_REELECTION) {
+        audio_.playMusic("victory_theme.ogg");
+    } else if (ending == EndingType::AIRPORT_ESCAPE) {
         audio_.playMusic("menu_theme.ogg");
+    } else if (ending == EndingType::HOUSE_RAID || ending == EndingType::CAUGHT_FLEEING) {
+        audio_.playMusic("prosecutor_theme.ogg");
     } else {
         audio_.playMusic("crisis_theme.ogg");
     }

@@ -178,7 +178,9 @@ private:
     float dialogueOpenTimer_ = 0.0f;
     sf::String wrappedDialogueText_;
     float typewriterChars_ = 0.0f;
+    size_t lastTypewriterTickChar_ = 0; // Tracks when to play the next soft typewriter key tap
     float urgentTimer_ = 0.0f;
+    int lastUrgentTickSec_ = 0;         // Tracks once-per-second watch ticks in the final 5 seconds
     std::optional<size_t> stampedChoiceIdx_;
     float stampTimer_ = 0.0f;
 

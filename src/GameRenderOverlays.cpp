@@ -183,15 +183,15 @@ void Game::renderEndingScreen() {
     drawRule(window_, 148.0f, 148.0f, 984.0f, 2.0f, COLOR_INK_RULE);
     drawRule(window_, 148.0f, 152.0f, 984.0f, 1.0f, COLOR_INK_RULE);
 
-    // Left top: story epilogue + prominent front-page photo (if present)
+    // Left top: story epilogue + prominent front-page photo with editorial caption
     const string photoKey = "ending_" + toLowerAscii(info.code);
     const string leadStory = "CITY HALL -- " + string(info.epilogue);
     if (assets_.hasTextureFile(photoKey)) {
         drawWrappedText(window_, leadStory, font, 15, COLOR_INK, 148.0f, 162.0f, 362.0f, 1.24f);
         drawDoubleFrame(Layout::ENDING_PHOTO, sf::Color(28, 24, 20), COLOR_INK_RULE, sf::Color(168, 148, 112), 2.0f, 3.0f);
         drawFittedSprite(window_, assets_.getTexture(photoKey), Layout::ENDING_PHOTO, 4.0f);
-        drawCenteredText(window_, "FRONT PAGE PHOTO", italic, 10, COLOR_INK_MUTED,
-                         Layout::ENDING_PHOTO.position.x + Layout::ENDING_PHOTO.size.x * 0.5f, 287.0f);
+        drawCenteredText(window_, info.photoCaption, italic, 11, COLOR_INK_MUTED,
+                         Layout::ENDING_PHOTO.position.x + Layout::ENDING_PHOTO.size.x * 0.5f, 287.0f, 232.0f);
     } else {
         drawWrappedText(window_, leadStory, font, 16, COLOR_INK, 148.0f, 162.0f, 596.0f, 1.24f);
     }
@@ -199,7 +199,7 @@ void Game::renderEndingScreen() {
     // Left middle: 12-month performance chart
     renderEndingChart(Layout::ENDING_CHART);
 
-    // Left bottom: key headlines from this term
+    // Left bottom: key headlines from this term (clean "Dec · Headline" broadsheet index style)
     drawRule(window_, 148.0f, 474.0f, 596.0f, 1.0f, sf::Color(168, 152, 124));
     drawText(window_, "KEY HEADLINES FROM YOUR TERM", bold, 13, COLOR_RED, 148.0f, 481.0f);
     if (newsCache_.empty()) {
@@ -213,8 +213,9 @@ void Game::renderEndingScreen() {
             if (headline.starts_with(prefix)) {
                 headline = headline.substr(prefix.size());
             }
-            const string line = "[" + toUpperAscii(monthName(n.month)) + "]  " + headline;
-            sf::Text hTxt(bold, wrapText(line, bold, 13, 592.0f), 13);
+            const string monthTag = string(monthShortName(n.month)) + " · ";
+            const string line = monthTag + headline;
+            sf::Text hTxt(bold, toSfString(wrapText(line, bold, 13, 592.0f)), 13);
             hTxt.setFillColor(isRumor ? COLOR_RED : COLOR_INK);
             const sf::FloatRect hb = hTxt.getLocalBounds();
             if (hY + hb.size.y + hb.position.y > 612.0f) break;
@@ -224,34 +225,40 @@ void Game::renderEndingScreen() {
         }
     }
 
-    // Right column: final stats summary + hidden corruption reveal
+    // Right column: final stats summary + editorial verdict + hidden corruption reveal
     drawRule(window_, 758.0f, 162.0f, 1.5f, 450.0f, COLOR_INK_RULE);
     drawPanel(window_, Layout::ENDING_AUDIT_BOX, COLOR_PAPER_ALT, COLOR_INK_RULE, 1.5f);
-    drawCenteredText(window_, "END-OF-TERM SUMMARY", bold, 16, COLOR_INK, 952.0f, 174.0f);
-    drawRule(window_, 788.0f, 200.0f, 328.0f, 1.0f, COLOR_INK_RULE);
+    drawCenteredText(window_, "END-OF-TERM SUMMARY", bold, 16, COLOR_INK, 952.0f, 172.0f);
+    drawRule(window_, 788.0f, 198.0f, 328.0f, 1.0f, COLOR_INK_RULE);
 
     auto drawStatRow = [&](float y, const string& label, const string& val, sf::Color valCol) {
-        drawText(window_, label, font, 15, COLOR_INK_MUTED, 792.0f, y);
-        drawRightText(window_, val, bold, 15, valCol, 1112.0f, y);
-        drawRule(window_, 792.0f, y + 26.0f, 320.0f, 1.0f, sf::Color(186, 172, 146));
+        drawText(window_, label, font, 14, COLOR_INK_MUTED, 792.0f, y);
+        drawRightText(window_, val, bold, 14, valCol, 1112.0f, y);
+        drawRule(window_, 792.0f, y + 23.0f, 320.0f, 1.0f, sf::Color(186, 172, 146));
     };
 
-    drawStatRow(212.0f, "Mayor:", formatMayorTitle(city_.mayorName), COLOR_INK);
-    drawStatRow(248.0f, "Months in Office:", to_string(endingMonthsSurvived_) + " of " + to_string(Constants::MAX_MONTHS), COLOR_INK);
-    drawStatRow(284.0f, "Final Approval:", to_string(city_.popularity) + "%",
+    drawStatRow(206.0f, "Verdict:", info.verdictStamp, accentCol);
+    drawStatRow(238.0f, "Mayor:", formatMayorTitle(city_.mayorName), COLOR_INK);
+    drawStatRow(270.0f, "Months in Office:", to_string(endingMonthsSurvived_) + " of " + to_string(Constants::MAX_MONTHS), COLOR_INK);
+    drawStatRow(302.0f, "Final Approval:", to_string(city_.popularity) + "%",
                 city_.popularity >= Constants::POPULARITY_REELECTION_MIN ? COLOR_GREEN : COLOR_RED);
-    drawStatRow(320.0f, "Final Treasury:", formatCurrency(city_.cityReserves),
+    drawStatRow(334.0f, "Final Treasury:", formatCurrency(city_.cityReserves),
                 city_.cityReserves > 0 ? COLOR_GREEN : COLOR_RED);
-    drawStatRow(356.0f, "Personal Cash:", formatCurrency(city_.personalBalance), COLOR_INK);
+    drawStatRow(366.0f, "Personal Cash:", formatCurrency(city_.personalBalance), COLOR_INK);
 
     const sf::Color heatCol = (city_.corruptionHeat >= Constants::HEAT_CORRUPT_ELECTION_MIN) ? COLOR_RED : COLOR_GREEN;
     drawDoubleFrame(Layout::ENDING_HEAT_BOX, COLOR_PAPER, heatCol, heatCol, 2.0f, 4.0f);
-    drawFittedSprite(window_, assets_.getTexture("icon_heat"),
-                     sf::FloatRect({804.0f, 412.0f}, {22.0f, 22.0f}), 0.0f);
-    drawCenteredText(window_, "HIDDEN CORRUPTION REPORT", bold, 13, heatCol, 962.0f, 416.0f);
+    // Center the flame icon beside the heading only when heat is elevated, keeping clean runs crisp.
+    if (city_.corruptionHeat >= Constants::HEAT_CORRUPT_ELECTION_MIN) {
+        drawFittedSprite(window_, assets_.getTexture("icon_heat"),
+                         sf::FloatRect({832.0f, 412.0f}, {20.0f, 20.0f}), 0.0f);
+        drawCenteredText(window_, "HIDDEN CORRUPTION REPORT", bold, 13, heatCol, 962.0f, 415.0f);
+    } else {
+        drawCenteredText(window_, "HIDDEN CORRUPTION REPORT", bold, 13, heatCol, 952.0f, 415.0f);
+    }
     drawCenteredText(window_, "CORRUPTION HEAT: " + to_string(city_.corruptionHeat) + "%", bold, 22, heatCol, 952.0f, 442.0f);
 
-    // Visual heat bar with 85% raid threshold tick
+    // Visual heat bar with clearly labeled 85% raid threshold tick
     drawPanel(window_, Layout::ENDING_HEAT_BAR, sf::Color(220, 210, 188), COLOR_INK_RULE, 1.0f);
     const float heatRatio = clamp(static_cast<float>(city_.corruptionHeat) / static_cast<float>(Constants::MAX_HEAT), 0.0f, 1.0f);
     if (heatRatio > 0.0f) {
@@ -263,18 +270,19 @@ void Game::renderEndingScreen() {
     const float raidTickX = Layout::ENDING_HEAT_BAR.position.x
         + Layout::ENDING_HEAT_BAR.size.x * (static_cast<float>(Constants::HEAT_HOUSE_RAID_THRESHOLD) / static_cast<float>(Constants::MAX_HEAT));
     drawRule(window_, raidTickX, Layout::ENDING_HEAT_BAR.position.y - 2.0f, 2.0f, Layout::ENDING_HEAT_BAR.size.y + 4.0f, COLOR_INK);
+    drawRightText(window_, "85% Raid", font, 11, COLOR_INK_MUTED, raidTickX + 26.0f, Layout::ENDING_HEAT_BAR.position.y + 20.0f);
 
     string heatVerdict;
     if (city_.corruptionHeat >= Constants::HEAT_HOUSE_RAID_THRESHOLD) {
-        heatVerdict = "Federal raid triggered (threshold: " + to_string(Constants::HEAT_HOUSE_RAID_THRESHOLD) + "%).";
+        heatVerdict = "Federal raid triggered (crossed " + to_string(Constants::HEAT_HOUSE_RAID_THRESHOLD) + "%).";
     } else if (city_.corruptionHeat >= Constants::HEAT_CRISIS_MUSIC_THRESHOLD) {
         heatVerdict = "Under active federal investigation.";
     } else if (city_.corruptionHeat >= Constants::HEAT_CORRUPT_ELECTION_MIN) {
-        heatVerdict = "Heavy corruption rumors surrounding City Hall.";
+        heatVerdict = "Heavy corruption rumors around City Hall.";
     } else {
-        heatVerdict = "Clean record (below " + to_string(Constants::HEAT_CORRUPT_ELECTION_MIN) + "% heat).";
+        heatVerdict = "Clean record (stayed under " + to_string(Constants::HEAT_CORRUPT_ELECTION_MIN) + "% heat).";
     }
-    drawWrappedText(window_, heatVerdict, italic, 14, COLOR_INK, 808.0f, 506.0f, 288.0f, 1.24f);
+    drawWrappedText(window_, heatVerdict, italic, 14, COLOR_INK, 808.0f, 524.0f, 288.0f, 1.24f);
 
     drawRule(window_, 148.0f, 622.0f, 984.0f, 2.0f, COLOR_INK_RULE);
     btnEndingMenu_.draw(window_, uiBold, 14);

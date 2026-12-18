@@ -11,6 +11,8 @@ struct EndingInfo {
     const char* code;
     const char* title;
     const char* epilogue;
+    const char* photoCaption; // Short newspaper caption under the front-page photo
+    const char* verdictStamp; // One- or two-word summary tag (e.g. "RE-ELECTED", "INDICTED")
 };
 
 const EndingInfo& endingInfo(EndingType type);

@@ -40,9 +40,36 @@ string AudioManager::resolveAudioPath(const string& fileOrKey) const {
     return "";
 }
 
+// Keeps naturally loud sound effects comfortable without needing to re-edit every WAV file.
+// Tweak any multiplier here (0.0 = silent, 1.0 = full Constants::SFX_VOLUME).
+static float defaultSfxScale(const string& key) {
+    if (key == "siren")           return 0.55f;
+    if (key == "gavel")           return 0.68f;
+    if (key == "phone_ring")      return 0.72f;
+    if (key == "stamp_thud")      return 0.76f;
+    if (key == "cheering")        return 0.80f;
+    if (key == "clock_tick")      return 0.55f;
+    if (key == "typewriter_tick") return 0.30f;
+    return 1.0f;
+}
+
 // Applies the current volume to the music stream (0 if muted).
 void AudioManager::applyMusicVolume() {
     music_.setVolume(muted_ ? 0.0f : currentVolume_);
+}
+
+// Updates master background music volume (0..100) right away.
+void AudioManager::setMusicVolume(float volume) {
+    musicVolume_ = clamp(volume, 0.0f, 100.0f);
+    if (fadeState_ == FadeState::STEADY) {
+        currentVolume_ = musicVolume_;
+    }
+    applyMusicVolume();
+}
+
+// Updates master sound-effect volume (0..100) for future sound effects.
+void AudioManager::setSfxVolume(float volume) {
+    sfxVolume_ = clamp(volume, 0.0f, 100.0f);
 }
 
 // Mutes or unmutes both music and sound effects.
@@ -143,7 +170,7 @@ void AudioManager::update(float dt) {
 }
 
 // Plays a cached sound effect (.wav or .ogg), reusing up to 8 channels so sounds can overlap.
-void AudioManager::playSfx(const string& key) {
+void AudioManager::playSfx(const string& key, float volumeScale) {
     if (muted_) {
         return;
     }
@@ -162,10 +189,12 @@ void AudioManager::playSfx(const string& key) {
         it = buffers_.emplace(key, move(buf)).first;
     }
 
+    const float finalVol = clamp(sfxVolume_ * defaultSfxScale(key) * volumeScale, 0.0f, 100.0f);
+
     for (const auto& snd : activeSounds_) {
         if (snd->getStatus() != sf::Sound::Status::Playing) {
             snd->setBuffer(it->second);
-            snd->setVolume(sfxVolume_);
+            snd->setVolume(finalVol);
             snd->play();
             return;
         }
@@ -173,7 +202,7 @@ void AudioManager::playSfx(const string& key) {
 
     if (activeSounds_.size() < 8) {
         auto snd = make_unique<sf::Sound>(it->second);
-        snd->setVolume(sfxVolume_);
+        snd->setVolume(finalVol);
         snd->play();
         activeSounds_.push_back(move(snd));
         return;
@@ -182,7 +211,7 @@ void AudioManager::playSfx(const string& key) {
     // All 8 channels are busy, so cut the oldest one and reuse it.
     activeSounds_[0]->stop();
     activeSounds_[0]->setBuffer(it->second);
-    activeSounds_[0]->setVolume(sfxVolume_);
+    activeSounds_[0]->setVolume(finalVol);
     activeSounds_[0]->play();
 }
 

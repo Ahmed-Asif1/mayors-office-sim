@@ -70,7 +70,9 @@ namespace Constants {
     constexpr int CRISIS_APPROVAL_THRESHOLD     = 20;
     constexpr int CRISIS_TREASURY_THRESHOLD     = 25000;
 
-    // Dialogue pacing and tactile feedback timings
+    // Dialogue pacing, audio volumes (0..100), and tactile feedback timings
+    constexpr float MUSIC_VOLUME             = 38.0f; // Background music level (lower so it stays calm under dialogue)
+    constexpr float SFX_VOLUME               = 62.0f; // Master sound effects level (individual loud SFX scale down in AudioManager)
     constexpr float TYPEWRITER_CHARS_PER_SEC = 55.0f;
     constexpr float STAMP_ANIM_DURATION      = 0.36f;
     constexpr float POPUP_LIFETIME_SECONDS   = 1.6f;
