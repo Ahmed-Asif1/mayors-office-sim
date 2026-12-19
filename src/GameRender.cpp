@@ -1,5 +1,5 @@
 // Draws the core screens: compact main menu, icon+number HUD, office desk with live crisis art,
-// 3-icon visual tutorial, end-of-month popup, Phoenix Wright / Suzerain phone call, and status banners.
+// 3-icon visual tutorial, end-of-month popup, phone call dialogue, and status banners.
 // Uses UI Sans-Serif for HUD/buttons/pills and Editorial Serif for titles, quotes, and newsprint.
 #include "Game.hpp"
 #include "Layout.hpp"
@@ -455,8 +455,8 @@ void Game::renderTutorialModal() {
     btnCloseTutorial_.draw(window_, uiBold, 17);
 }
 
-// Draws the phone call dialogue with Phoenix Wright / Ren'Py portrait slide + nameplate,
-// typewriter serif quote, live 15-second Urgent bar, Suzerain choice cards, and SIGNED stamp!
+// Draws the phone call dialogue with caller portrait slide + nameplate,
+// typewriter serif quote, live 15-second Urgent bar, choice cards, and SIGNED stamp.
 void Game::renderEventDialogue() {
     if (!currentEvent_) {
         return;
@@ -579,7 +579,7 @@ void Game::renderEventDialogue() {
     drawText(window_, bottomCue, uiFont, 12, COLOR_INK_MUTED, 370.0f, 351.0f);
     drawRightText(window_, "H: Toggle Blind Mode", uiFont, 12, COLOR_INK_MUTED, 1160.0f, 351.0f);
 
-    // Suzerain-style choice cards
+    // Clickable choice cards
     for (const ChoiceCard& card : choiceCards_) {
         card.draw(window_, assets_, city_, hideChoiceEffects_);
     }

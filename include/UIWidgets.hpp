@@ -124,7 +124,7 @@ namespace UIWidgets {
                   bool hideEffects = false) const;
     };
 
-    // Progress bar for stats like approval (accepts float value for smooth lerping).
+    // Progress bar for stats like approval (accepts float value for smooth animation).
     struct StatBar {
         sf::FloatRect bounds;
         std::string label;

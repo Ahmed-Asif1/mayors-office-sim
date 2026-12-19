@@ -423,8 +423,8 @@ static float drawStatPill(sf::RenderTarget& target, AssetManager& assets,
     return pillW;
 }
 
-// Draws a Suzerain-style policy choice card: key number strip, crisp choice text,
-// icon-pill stat badges underneath, and graceful Blind Mode (omits stat row & centers text).
+// Draws a policy choice card: key number strip, crisp choice text,
+// icon-pill stat badges underneath, and Blind Mode (omits stat row & centers text).
 void ChoiceCard::draw(sf::RenderTarget& target, AssetManager& assets, const CityState& city,
                       bool hideEffects) const {
     const sf::Font& uiFont = assets.getUiFont();

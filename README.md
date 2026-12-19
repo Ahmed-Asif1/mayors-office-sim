@@ -114,7 +114,7 @@ Mayor Game/
 ├── src/                       # C++20 source files (.cpp)
 │   ├── main.cpp               # High-DPI + working directory setup -> Game::run()
 │   ├── CityState.cpp          # Choice gating, clamping, tax/upkeep math, 8 ending checks
-│   ├── DatabaseManager.cpp    # Schema/seed init, UPSERT saves, news, chart history, archives, unlocked trophies
+│   ├── DatabaseManager.cpp    # Schema/seed init, in-place save updates, news, chart history, archives, unlocked trophies
 │   ├── Endings.cpp            # All 8 ending titles, captions, stories, and trophy hints
 │   ├── AssetManager.cpp       # Texture & font loading with plain solid-color fallback boxes
 │   ├── AudioManager.cpp       # Fade-out -> swap -> fade-in music and per-SFX scaling
