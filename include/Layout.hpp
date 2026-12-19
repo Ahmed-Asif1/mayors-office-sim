@@ -78,7 +78,7 @@ namespace Layout {
     constexpr float CHOICE_START_Y_3      = 396.0f;
     constexpr float CHOICE_START_Y_4      = 390.0f;
     constexpr float CHOICE_HEIGHT_3       = 86.0f;
-    constexpr float CHOICE_HEIGHT_4       = 68.0f;
+    constexpr float CHOICE_HEIGHT_4       = 66.0f;
     constexpr float CHOICE_GAP_3          = 12.0f;
     constexpr float CHOICE_GAP_4          = 8.0f;
 
@@ -97,7 +97,7 @@ namespace Layout {
     constexpr sf::FloatRect ENDING_CHART({148.0f, 306.0f}, {596.0f, 160.0f});
     constexpr sf::FloatRect ENDING_AUDIT_BOX({772.0f, 162.0f}, {360.0f, 450.0f});
     constexpr sf::FloatRect ENDING_HEAT_BOX({788.0f, 404.0f}, {328.0f, 192.0f});
-    constexpr sf::FloatRect ENDING_HEAT_BAR({808.0f, 476.0f}, {288.0f, 16.0f});
+    constexpr sf::FloatRect ENDING_HEAT_BAR({808.0f, 484.0f}, {288.0f, 16.0f});
     constexpr sf::FloatRect BTN_ENDING_MENU({380.0f, 634.0f}, {240.0f, 42.0f});
     constexpr sf::FloatRect BTN_ENDING_ARCHIVES({660.0f, 634.0f}, {240.0f, 42.0f});
 
@@ -126,7 +126,7 @@ namespace Layout {
     // Unlocked Trophy Detail modal
     constexpr sf::FloatRect TROPHY_MODAL({250.0f, 88.0f}, {780.0f, 544.0f});
     constexpr sf::FloatRect TROPHY_MODAL_BANNER({280.0f, 138.0f}, {720.0f, 26.0f});
-    constexpr sf::FloatRect TROPHY_MODAL_PHOTO({475.0f, 212.0f}, {330.0f, 210.0f});
+    constexpr sf::FloatRect TROPHY_MODAL_PHOTO({475.0f, 210.0f}, {330.0f, 194.0f});
     constexpr sf::FloatRect BTN_CLOSE_TROPHY_MODAL({515.0f, 568.0f}, {250.0f, 42.0f});
 
     constexpr sf::FloatRect BTN_ARCHIVES_PREV({132.0f, 634.0f}, {180.0f, 42.0f});

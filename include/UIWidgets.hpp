@@ -31,8 +31,8 @@ namespace UIWidgets {
     inline const sf::Color COLOR_GREEN     (28, 108, 52, 255);
 
     inline const sf::Color COLOR_HUD_GREEN (142, 220, 152, 255);
-    inline const sf::Color COLOR_HUD_AMBER (240, 198, 104, 255);
-    inline const sf::Color COLOR_HUD_RED   (238, 114, 104, 255);
+    inline const sf::Color COLOR_HUD_AMBER (244, 204, 112, 255);
+    inline const sf::Color COLOR_HUD_RED   (248, 128, 116, 255);
 
     // Text formatting helpers used by the UI screens
     std::string toUpperAscii(const std::string& s);
@@ -75,6 +75,11 @@ namespace UIWidgets {
     void drawCenteredText(sf::RenderTarget& target, const std::string& str,
                           const sf::Font& font, unsigned int size, sf::Color color,
                           float centerX, float y, float maxWidth = 0.0f);
+
+    // Wraps text to maxWidth and centers each line horizontally around centerX.
+    void drawCenteredWrappedText(sf::RenderTarget& target, const std::string& str,
+                                 const sf::Font& font, unsigned int size, sf::Color color,
+                                 float centerX, float y, float maxWidth, float lineSpacing = 1.24f);
 
     void drawRightText(sf::RenderTarget& target, const std::string& str,
                        const sf::Font& font, unsigned int size, sf::Color color,

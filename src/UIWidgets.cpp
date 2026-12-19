@@ -238,6 +238,22 @@ void drawCenteredText(sf::RenderTarget& target, const string& str,
     target.draw(text);
 }
 
+void drawCenteredWrappedText(sf::RenderTarget& target, const string& str,
+                             const sf::Font& font, unsigned int size, sf::Color color,
+                             float centerX, float y, float maxWidth, float lineSpacing) {
+    const string wrapped = wrapText(str, font, size, maxWidth);
+    const float stepY = round(font.getLineSpacing(size) * lineSpacing);
+    istringstream iss(wrapped);
+    string line;
+    float curY = y;
+    while (getline(iss, line, '\n')) {
+        if (!line.empty()) {
+            drawCenteredText(target, line, font, size, color, centerX, curY);
+        }
+        curY += stepY;
+    }
+}
+
 void drawRightText(sf::RenderTarget& target, const string& str,
                    const sf::Font& font, unsigned int size, sf::Color color,
                    float rightX, float y) {
@@ -447,10 +463,19 @@ void ChoiceCard::draw(sf::RenderTarget& target, AssetManager& assets, const City
     centerTextInRect(numTxt, sf::FloatRect(bounds.position, {indexColW, bounds.size.y}));
     target.draw(numTxt);
 
-    // Build concise requirement label if this option is gated or unaffordable
+    // Build concise requirement label if this option is gated or unaffordable (prefix "Needs " once)
+    vector<string> reqParts;
+    if (choice.minPopularity > 0) reqParts.push_back(to_string(choice.minPopularity) + "%");
+    if (choice.minReserves > 0)   reqParts.push_back(formatShortK(choice.minReserves / 1000));
+
     vector<string> gates;
-    if (choice.minPopularity > 0) gates.push_back("Needs " + to_string(choice.minPopularity) + "%");
-    if (choice.minReserves > 0)   gates.push_back("Needs " + formatShortK(choice.minReserves / 1000));
+    if (!reqParts.empty()) {
+        string req = "Needs " + reqParts[0];
+        for (size_t i = 1; i < reqParts.size(); ++i) {
+            req += " · " + reqParts[i];
+        }
+        gates.push_back(move(req));
+    }
     if (city.cityReserves + choice.deltaReserves <= 0 && choice.deltaReserves < 0) {
         gates.push_back("Low Treasury");
     }

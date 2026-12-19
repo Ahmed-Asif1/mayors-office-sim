@@ -35,7 +35,7 @@ namespace Constants {
     constexpr int NUM_TAX_RATES             = 5;
     constexpr int DEFAULT_TAX_RATE_INDEX    = 2;
     constexpr const char* TAX_RATE_NAMES[]       = { "Very Low", "Low", "Standard", "High", "Austerity" };
-    constexpr const char* TAX_RATE_SHORT_NAMES[] = { "V.Low", "Low", "Std", "High", "Aust." };
+    constexpr const char* TAX_RATE_SHORT_NAMES[] = { "Very Low", "Low", "Standard", "High", "Austerity" };
     constexpr int TAX_MULTIPLIERS[]              = { 60, 80, 100, 140, 180 }; // dollars per 1% approval
     constexpr int TAX_POPULARITY_DELTAS[]        = { 4, 2, 0, -3, -6 };       // approval change each month
 

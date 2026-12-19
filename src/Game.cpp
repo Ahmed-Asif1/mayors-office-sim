@@ -87,7 +87,7 @@ Game::Game()
 
     btnDeskRally_ = UIWidgets::Button(
         Layout::BTN_DESK_RALLY,
-        "Public Rally  (-$" + to_string(Constants::RALLY_COST / 1000)
+        "Public Rally (-$" + to_string(Constants::RALLY_COST / 1000)
         + "k · +" + to_string(Constants::RALLY_POPULARITY_GAIN) + "%)",
         true, false, true
     );
@@ -95,7 +95,7 @@ Game::Game()
         Layout::BTN_DESK_DEAL,
         "Backroom Deal (+$" + to_string(Constants::DEAL_PERSONAL_GAIN / 1000)
         + "k · " + to_string(Constants::DEAL_POPULARITY_PENALTY) + "%)",
-        true, false, true
+        true, true, true
     );
 
     btnAdvanceMonth_   = UIWidgets::Button(Layout::BTN_ADVANCE_MONTH, "Answer Calls First", false);
@@ -124,7 +124,7 @@ Game::Game()
     btnNewsNext_       = UIWidgets::Button(Layout::BTN_NEWS_NEXT, "Older >", true, false, true);
 
     btnEndingMenu_     = UIWidgets::Button(Layout::BTN_ENDING_MENU, "Main Menu", true, false, true);
-    btnEndingArchives_ = UIWidgets::Button(Layout::BTN_ENDING_ARCHIVES, "Past Terms", true, false, true);
+    btnEndingArchives_ = UIWidgets::Button(Layout::BTN_ENDING_ARCHIVES, "Archives & Trophies", true, false, true);
 
     btnArchivesTabRuns_     = UIWidgets::Button(Layout::BTN_ARCHIVES_TAB_RUNS, "Past Terms", true, false, true);
     btnArchivesTabTrophies_ = UIWidgets::Button(Layout::BTN_ARCHIVES_TAB_TROPHIES, "Trophies (0/8)", true, false, true);
@@ -132,7 +132,7 @@ Game::Game()
     btnCloseTrophyModal_.isReadyAction = true;
 
     btnArchivesPrev_   = UIWidgets::Button(Layout::BTN_ARCHIVES_PREV, "< Newer", true, false, true);
-    btnArchivesClear_  = UIWidgets::Button(Layout::BTN_ARCHIVES_CLEAR, "Clear All History", true, true, false);
+    btnArchivesClear_  = UIWidgets::Button(Layout::BTN_ARCHIVES_CLEAR, "Clear All History", true, true, true);
     btnArchivesBack_   = UIWidgets::Button(Layout::BTN_ARCHIVES_BACK, "Back to Menu", true, false, true);
     btnArchivesNext_   = UIWidgets::Button(Layout::BTN_ARCHIVES_NEXT, "Older >", true, false, true);
 
@@ -613,7 +613,7 @@ void Game::rebuildArchivesDeleteButtons() {
             "Delete",
             true,
             true,
-            false
+            true
         );
         archiveDeleteButtons_.emplace_back(r.runId, move(delBtn));
         curY += Layout::ARCHIVES_ROW_STEP_Y;
@@ -798,7 +798,7 @@ void Game::openNextTelephoneEvent() {
     wrappedDialogueText_ = UIWidgets::toSfString(UIWidgets::wrapText(
         "\"" + currentEvent_->dialogueText + "\"",
         assets_.getSerifFont(),
-        21,
+        22,
         Layout::DIALOGUE_MEMO_SHEET.size.x - 52.0f
     ));
     dialogueOpenTimer_      = 0.0f;
@@ -931,8 +931,7 @@ void Game::onUrgentCallTimedOut() {
     timeoutLog.deltaPopularity = Constants::URGENT_TIMEOUT_POPULARITY_PENALTY;
     timeoutLog.deltaHeat       = Constants::URGENT_TIMEOUT_HEAT_PENALTY;
     timeoutLog.newsHeadline    = "MAYOR FREEZES ON LIVE CRISIS LINE";
-    timeoutLog.newsBody        = "The emergency line went dead after the Mayor froze on a live crisis call. "
-                                 "Department chiefs scrambled alone while reporters questioned who is running City Hall.";
+    timeoutLog.newsBody        = "The emergency line went dead after the Mayor failed to give an order. Department chiefs were left scrambling on their own.";
 
     db_.logDecision(city_.slotId, city_.currentMonth, eventId, timeoutLog);
     checkAndLogHeatRumors();

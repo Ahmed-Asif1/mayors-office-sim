@@ -10,22 +10,22 @@
 using namespace std;
 using namespace UIWidgets;
 
-// Draws color-coded stat impact pills on a newspaper article so outcomes scan at a glance.
+// Draws color-coded stat impact items on a newspaper article with explicit pixel spacing.
 static void drawNewsEffects(sf::RenderTarget& target, const NewsEntry& story,
                             const sf::Font& font, const sf::Font& bold, const sf::Font& italic,
                             float startX, float y) {
     float curX = startX;
-    auto drawSeg = [&](const string& text, sf::Color col, const sf::Font& fnt) {
-        sf::Text seg(fnt, text, 13);
+    auto drawSeg = [&](const string& text, sf::Color col, const sf::Font& fnt, float gapAfter = 0.0f) {
+        sf::Text seg(fnt, toSfString(text), 13);
         seg.setFillColor(col);
         seg.setPosition({round(curX), round(y)});
         target.draw(seg);
         const sf::FloatRect sb = seg.getLocalBounds();
-        curX += sb.size.x + sb.position.x;
+        curX += sb.size.x + sb.position.x + gapAfter;
     };
 
     const sf::Color inkGold(124, 82, 18);
-    drawSeg("Impact:  ", COLOR_INK_MUTED, bold);
+    drawSeg("Impact:", COLOR_INK_MUTED, bold, 10.0f);
 
     bool any = false;
     if (story.deltaPopularity != 0) {
@@ -35,13 +35,13 @@ static void drawNewsEffects(sf::RenderTarget& target, const NewsEntry& story,
                 pos ? COLOR_GREEN : COLOR_RED, bold);
     }
     if (story.deltaReserves != 0) {
-        if (any) drawSeg("   |   ", COLOR_INK_MUTED, font);
+        if (any) { curX += 10.0f; drawSeg("|", COLOR_INK_MUTED, font, 10.0f); }
         any = true;
         drawSeg("Treasury " + formatCurrency(story.deltaReserves, true),
                 story.deltaReserves > 0 ? COLOR_GREEN : COLOR_RED, bold);
     }
     if (story.deltaPersonal != 0) {
-        if (any) drawSeg("   |   ", COLOR_INK_MUTED, font);
+        if (any) { curX += 10.0f; drawSeg("|", COLOR_INK_MUTED, font, 10.0f); }
         any = true;
         drawSeg("Personal " + formatCurrency(story.deltaPersonal, true),
                 story.deltaPersonal > 0 ? inkGold : COLOR_RED, bold);
@@ -51,14 +51,14 @@ static void drawNewsEffects(sf::RenderTarget& target, const NewsEntry& story,
     }
 }
 
-// Returns the tier-specific warning footer for a heat rumor story (-20, -40, -60, -75).
-static const char* rumorWarningFooter(int eventId) {
+// Returns an in-world editorial note + compact UI gameplay warning tag for each heat rumor tier.
+static pair<const char*, const char*> rumorWarningNotes(int eventId) {
     switch (eventId) {
-        case -20: return "Warning: Hallway whispers are starting. Keep future deals clean.";
-        case -40: return "Warning: Heavy suspicion. Heat at 40+ ruins an honest re-election.";
-        case -60: return "Warning: Active federal probe. One more scandal could trigger a raid.";
-        case -75: return "Warning: Federal watchlist active! Airport escape is closed and a raid is near.";
-        default:  return "Warning: Investigators are watching City Hall closely.";
+        case -20: return { "Editorial: Unexplained contracts are drawing attention.", "Heat 20+ · Rising Scrutiny" };
+        case -40: return { "Editorial: City Hall bookkeeping is under press scrutiny.", "Heat 40+ · No Clean Win" };
+        case -60: return { "Editorial: Federal agents have opened an active inquiry.", "Heat 60+ · Raid Risk" };
+        case -75: return { "Editorial: Federal prosecutors have opened grand jury hearings.", "Heat 75+ · Airport Watched" };
+        default:  return { "Editorial: Investigators are watching City Hall closely.", "High Scrutiny" };
     }
 }
 
@@ -84,7 +84,7 @@ void Game::renderNewspaperView() {
     drawRule(window_, 196.0f, 100.0f, 888.0f, 2.0f, COLOR_INK_RULE);
     drawRule(window_, 196.0f, 104.0f, 888.0f, 1.0f, COLOR_INK_RULE);
 
-    drawText(window_, "VOL. CXIV  No. 42", bold, 12, COLOR_INK, 202.0f, 108.0f);
+    drawText(window_, "VOL. CXIV  No. " + to_string(41 + city_.currentMonth), bold, 12, COLOR_INK, 202.0f, 108.0f);
     drawCenteredText(window_, "CITY HALL · " + toUpperAscii(monthName(city_.currentMonth)) + " · YEAR 1",
                      bold, 12, COLOR_INK, 640.0f, 108.0f);
     drawRightText(window_, "PAGE " + to_string(newspaperPage_ + 1) + " OF " + to_string(maxNewspaperPage() + 1),
@@ -99,8 +99,20 @@ void Game::renderNewspaperView() {
         const int startIdx = newspaperPage_ * NEWS_PER_PAGE;
         const int endIdx = min(static_cast<int>(newsCache_.size()), startIdx + NEWS_PER_PAGE);
 
+        // Count regular (non-rumor) stories so story numbers never skip over investigative boxes.
+        int regularCount = 0;
+        for (const NewsEntry& n : newsCache_) {
+            if (!(n.eventId < 0 && n.eventId != -99)) ++regularCount;
+        }
+        int regularBeforePage = 0;
+        for (int i = 0; i < startIdx; ++i) {
+            if (!(newsCache_[static_cast<size_t>(i)].eventId < 0 && newsCache_[static_cast<size_t>(i)].eventId != -99)) {
+                ++regularBeforePage;
+            }
+        }
+        int nextStoryNum = regularCount - regularBeforePage;
+
         float curY = 138.0f;
-        const int totalStories = static_cast<int>(newsCache_.size());
         for (int i = startIdx; i < endIdx; ++i) {
             const NewsEntry& story = newsCache_[static_cast<size_t>(i)];
             // Negative event IDs mark hidden-heat rumor articles (skip -99 from older saves).
@@ -119,7 +131,7 @@ void Game::renderNewspaperView() {
 
             drawText(window_, isRumor ? ("BREAKING RUMOR  |  " + monthUpper) : ("CITY NEWS  |  " + monthUpper),
                      bold, 12, isRumor ? COLOR_RED : COLOR_INK_MUTED, leftX, curY + 9.0f);
-            drawRightText(window_, isRumor ? "INVESTIGATIVE DESK" : ("STORY #" + to_string(totalStories - i)),
+            drawRightText(window_, isRumor ? "INVESTIGATIVE DESK" : ("STORY #" + to_string(nextStoryNum--)),
                           bold, 11, isRumor ? COLOR_RED : COLOR_INK_MUTED, rightX, curY + 10.0f);
 
             string headline = story.headline;
@@ -133,8 +145,9 @@ void Game::renderNewspaperView() {
             drawWrappedText(window_, story.articleBody, font, 16, COLOR_INK, leftX, curY + 60.0f, textW, 1.24f);
 
             if (isRumor) {
-                drawText(window_, rumorWarningFooter(story.eventId),
-                         italic, 13, COLOR_RED, leftX, curY + 108.0f, textW);
+                const auto [editorialNote, heatTag] = rumorWarningNotes(story.eventId);
+                drawText(window_, editorialNote, italic, 13, COLOR_RED, leftX, curY + 108.0f, 610.0f);
+                drawRightText(window_, heatTag, uiBold, 11, COLOR_RED, rightX, curY + 110.0f);
             } else {
                 drawNewsEffects(window_, story, font, bold, italic, leftX, curY + 108.0f);
             }
@@ -162,7 +175,7 @@ static pair<const char*, sf::Color> endingBannerStyle(EndingType ending) {
     const sf::Color goldInk(128, 86, 20);
     switch (ending) {
         case EndingType::HONEST_REELECTION:  return { "ELECTION EXTRA   |   HONEST RE-ELECTION", COLOR_GREEN };
-        case EndingType::CORRUPT_REELECTION: return { "ELECTION EXTRA   |   THE VELVET MACHINE", goldInk };
+        case EndingType::CORRUPT_REELECTION: return { "ELECTION EXTRA   |   MACHINE HOLDS CITY HALL", goldInk };
         case EndingType::AIRPORT_ESCAPE:     return { "SPECIAL EDITION   |   MIDNIGHT ESCAPE", goldInk };
         case EndingType::CAUGHT_FLEEING:     return { "SPECIAL EDITION   |   ARRESTED ON THE TARMAC", COLOR_RED };
         case EndingType::HOUSE_RAID:         return { "SPECIAL EDITION   |   FEDERAL INDICTMENT", COLOR_RED };
@@ -259,17 +272,22 @@ void Game::renderEndingScreen() {
 
     const sf::Color heatCol = (city_.corruptionHeat >= Constants::HEAT_CORRUPT_ELECTION_MIN) ? COLOR_RED : COLOR_GREEN;
     drawDoubleFrame(Layout::ENDING_HEAT_BOX, COLOR_PAPER, heatCol, heatCol, 2.0f, 4.0f);
-    // Center the flame icon beside the heading only when heat is elevated, keeping clean runs crisp.
+    // Measure heading width so the flame icon never touches the text.
+    const string heatTitle = "HIDDEN CORRUPTION REPORT";
     if (city_.corruptionHeat >= Constants::HEAT_CORRUPT_ELECTION_MIN) {
+        sf::Text probe(bold, toSfString(heatTitle), 13);
+        const float titleW = probe.getLocalBounds().size.x;
+        const float totalW = 20.0f + 6.0f + titleW;
+        const float startX = round(952.0f - totalW * 0.5f);
         drawFittedSprite(window_, assets_.getTexture("icon_heat"),
-                         sf::FloatRect({832.0f, 412.0f}, {20.0f, 20.0f}), 0.0f);
-        drawCenteredText(window_, "HIDDEN CORRUPTION REPORT", bold, 13, heatCol, 962.0f, 415.0f);
+                         sf::FloatRect({startX, 416.0f}, {20.0f, 20.0f}), 0.0f);
+        drawText(window_, heatTitle, bold, 13, heatCol, startX + 26.0f, 419.0f);
     } else {
-        drawCenteredText(window_, "HIDDEN CORRUPTION REPORT", bold, 13, heatCol, 952.0f, 415.0f);
+        drawCenteredText(window_, heatTitle, bold, 13, heatCol, 952.0f, 419.0f);
     }
-    drawCenteredText(window_, "CORRUPTION HEAT: " + to_string(city_.corruptionHeat) + "%", bold, 22, heatCol, 952.0f, 442.0f);
+    drawCenteredText(window_, "CORRUPTION HEAT: " + to_string(city_.corruptionHeat) + "%", bold, 22, heatCol, 952.0f, 448.0f);
 
-    // Visual heat bar with clearly labeled 85% raid threshold tick
+    // Visual heat bar with centered 85% raid threshold tick
     drawPanel(window_, Layout::ENDING_HEAT_BAR, sf::Color(220, 210, 188), COLOR_INK_RULE, 1.0f);
     const float heatRatio = clamp(static_cast<float>(city_.corruptionHeat) / static_cast<float>(Constants::MAX_HEAT), 0.0f, 1.0f);
     if (heatRatio > 0.0f) {
@@ -281,7 +299,7 @@ void Game::renderEndingScreen() {
     const float raidTickX = Layout::ENDING_HEAT_BAR.position.x
         + Layout::ENDING_HEAT_BAR.size.x * (static_cast<float>(Constants::HEAT_HOUSE_RAID_THRESHOLD) / static_cast<float>(Constants::MAX_HEAT));
     drawRule(window_, raidTickX, Layout::ENDING_HEAT_BAR.position.y - 2.0f, 2.0f, Layout::ENDING_HEAT_BAR.size.y + 4.0f, COLOR_INK);
-    drawRightText(window_, "85% Raid", font, 11, COLOR_INK_MUTED, raidTickX + 26.0f, Layout::ENDING_HEAT_BAR.position.y + 20.0f);
+    drawCenteredText(window_, "85% Raid", font, 11, COLOR_INK_MUTED, min(raidTickX, 1068.0f), Layout::ENDING_HEAT_BAR.position.y + 20.0f);
 
     string heatVerdict;
     if (city_.corruptionHeat >= Constants::HEAT_HOUSE_RAID_THRESHOLD) {
@@ -289,11 +307,11 @@ void Game::renderEndingScreen() {
     } else if (city_.corruptionHeat >= Constants::HEAT_CRISIS_MUSIC_THRESHOLD) {
         heatVerdict = "Under active federal investigation.";
     } else if (city_.corruptionHeat >= Constants::HEAT_CORRUPT_ELECTION_MIN) {
-        heatVerdict = "Heavy corruption rumors around City Hall.";
+        heatVerdict = "Heavy corruption scrutiny around City Hall.";
     } else {
         heatVerdict = "Clean record (stayed under " + to_string(Constants::HEAT_CORRUPT_ELECTION_MIN) + "% heat).";
     }
-    drawWrappedText(window_, heatVerdict, italic, 14, COLOR_INK, 808.0f, 524.0f, 288.0f, 1.24f);
+    drawCenteredWrappedText(window_, heatVerdict, italic, 14, COLOR_INK, 952.0f, 534.0f, 288.0f, 1.24f);
 
     drawRule(window_, 148.0f, 622.0f, 984.0f, 2.0f, COLOR_INK_RULE);
     btnEndingMenu_.draw(window_, uiBold, 14);
@@ -497,13 +515,13 @@ void Game::renderTrophyGallery() {
                          uiBold, 11, sf::Color(250, 245, 232, 255), centerX, pillRect.position.y + 4.0f, 124.0f);
 
         if (unlocked) {
-            drawWrappedText(window_, info.title, uiBold, 13, COLOR_INK,
-                            card.position.x + 14.0f, card.position.y + 110.0f, card.size.x - 28.0f, 1.22f);
+            drawCenteredWrappedText(window_, info.title, uiBold, 13, COLOR_INK,
+                                    centerX, card.position.y + 112.0f, card.size.x - 24.0f, 1.22f);
             drawCenteredText(window_, hovered ? "Open Front Page" : "Click to inspect",
                              italic, 11, hovered ? accentCol : COLOR_INK_MUTED, centerX, card.position.y + 184.0f);
         } else {
-            drawWrappedText(window_, info.unlockHint, uiFont, 12, COLOR_INK_MUTED,
-                            card.position.x + 14.0f, card.position.y + 112.0f, card.size.x - 28.0f, 1.25f);
+            drawCenteredWrappedText(window_, info.unlockHint, uiFont, 12, COLOR_INK_MUTED,
+                                    centerX, card.position.y + 114.0f, card.size.x - 24.0f, 1.25f);
         }
     }
 }
@@ -535,10 +553,10 @@ void Game::renderTrophyDetailModal() {
     if (assets_.hasTextureFile(photoKey)) {
         drawFittedSprite(window_, assets_.getTexture(photoKey), Layout::TROPHY_MODAL_PHOTO, 4.0f);
     }
-    drawCenteredText(window_, info.photoCaption, italic, 12, COLOR_INK_MUTED, 640.0f, 426.0f, 700.0f);
+    drawCenteredText(window_, info.photoCaption, italic, 12, COLOR_INK_MUTED, 640.0f, 414.0f, 700.0f);
 
-    drawRule(window_, 290.0f, 446.0f, 700.0f, 1.0f, sf::Color(168, 152, 124));
-    drawWrappedText(window_, info.epilogue, font, 15, COLOR_INK, 290.0f, 456.0f, 700.0f, 1.28f);
+    drawRule(window_, 290.0f, 438.0f, 700.0f, 1.0f, sf::Color(168, 152, 124));
+    drawWrappedText(window_, info.epilogue, font, 15, COLOR_INK, 290.0f, 450.0f, 700.0f, 1.28f);
 
     btnCloseTrophyModal_.draw(window_, uiBold, 14);
 }
