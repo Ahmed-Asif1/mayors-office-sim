@@ -29,7 +29,6 @@ public:
                     const std::string& seedSqlPath   = Constants::SEED_PATH);
 
     bool isOpen() const { return db_ != nullptr; }
-    const std::string& lastError() const { return lastError_; }
 
     std::vector<EventData> getEventsForMonth(int month, const std::unordered_set<std::string>& flags);
     std::optional<EventData> getEventById(int eventId);
@@ -51,6 +50,7 @@ public:
 
     bool recordPastRun(const CityState& state, EndingType ending, int monthsSurvived);
     std::vector<RunRecord> getPastRuns();
+    std::unordered_set<std::string> getUnlockedEndings();
     bool deletePastRun(int runId);
     bool clearAllPastRuns();
 
@@ -64,7 +64,6 @@ private:
 
     sqlite3* db_ = nullptr;
     std::string dbPath_;
-    std::string lastError_;
 };
 
 #endif // DATABASE_MANAGER_HPP

@@ -61,8 +61,8 @@ static EventData readEventRow(sqlite3_stmt* handle) {
 DatabaseManager::DatabaseManager(const string& dbPath)
     : dbPath_(dbPath) {
     if (sqlite3_open(dbPath_.c_str(), &db_) != SQLITE_OK) {
-        lastError_ = db_ ? sqlite3_errmsg(db_) : "Unable to allocate SQLite handle";
-        cerr << "[DatabaseManager] Failed to open DB '" << dbPath_ << "': " << lastError_ << "\n";
+        cerr << "[DatabaseManager] Failed to open DB '" << dbPath_ << "': "
+             << (db_ ? sqlite3_errmsg(db_) : "Could not allocate SQLite handle") << "\n";
         if (db_) {
             sqlite3_close(db_);
             db_ = nullptr;
@@ -82,15 +82,14 @@ DatabaseManager::~DatabaseManager() {
     }
 }
 
-// Compiles a SQL query with '?' placeholders into a handle we can safely bind values to.
+// Compiles a SQL query with '?' placeholders into a handle we can bind values to safely.
+// Using '?' keeps names with apostrophes (like "Mayor's") from breaking SQL syntax.
 bool DatabaseManager::prepare(const char* sql, sqlite3_stmt*& queryHandle) {
     if (!db_) {
-        lastError_ = "Database is not open";
         return false;
     }
     if (sqlite3_prepare_v2(db_, sql, -1, &queryHandle, nullptr) != SQLITE_OK) {
-        lastError_ = sqlite3_errmsg(db_);
-        cerr << "[DatabaseManager] SQL prepare failed: " << lastError_ << "\n";
+        cerr << "[DatabaseManager] SQL prepare failed: " << sqlite3_errmsg(db_) << "\n";
         return false;
     }
     return true;
@@ -106,16 +105,14 @@ bool DatabaseManager::runDeleteById(const char* sql, int id) {
     return sqlite3_step(query.handle) == SQLITE_DONE;
 }
 
-// Runs a raw SQL command that does not return rows (like PRAGMA, ALTER TABLE, or schema.sql).
+// Runs a raw SQL command that does not return rows (like PRAGMA or schema.sql).
 bool DatabaseManager::executeSql(const string& sql) {
     if (!db_) {
-        lastError_ = "Database is not open";
         return false;
     }
     char* errMsg = nullptr;
     if (sqlite3_exec(db_, sql.c_str(), nullptr, nullptr, &errMsg) != SQLITE_OK) {
-        lastError_ = errMsg ? errMsg : "Unknown SQLite error";
-        cerr << "[DatabaseManager] SQL error: " << lastError_ << "\n";
+        cerr << "[DatabaseManager] SQL error: " << (errMsg ? errMsg : "Unknown error") << "\n";
         if (errMsg) {
             sqlite3_free(errMsg);
         }
@@ -128,8 +125,7 @@ bool DatabaseManager::executeSql(const string& sql) {
 bool DatabaseManager::executeSqlFile(const string& filePath) {
     ifstream file(filePath, ios::in | ios::binary);
     if (!file.is_open()) {
-        lastError_ = "Could not open SQL file: " + filePath;
-        cerr << "[DatabaseManager] " << lastError_ << "\n";
+        cerr << "[DatabaseManager] Could not open SQL file: " << filePath << "\n";
         return false;
     }
     ostringstream contents;
@@ -147,57 +143,13 @@ int DatabaseManager::getTableRowCount(const string& tableName) {
     return (sqlite3_step(query.handle) == SQLITE_ROW) ? sqlite3_column_int(query.handle, 0) : 0;
 }
 
-// Creates tables from schema.sql, upgrades older saves if needed, and loads seed.sql on first run.
+// Creates tables from schema.sql and loads seed.sql on first run.
 bool DatabaseManager::initialize(const string& schemaSqlPath, const string& seedSqlPath) {
-    if (!db_) {
-        return false;
-    }
-    if (!executeSqlFile(schemaSqlPath)) {
-        cerr << "[DatabaseManager] Missing or unreadable schema file: " << schemaSqlPath << "\n";
+    if (!db_ || !executeSqlFile(schemaSqlPath)) {
         return false;
     }
 
     executeSql("PRAGMA foreign_keys = ON;");
-
-    // Add newer columns if opening a database file from an older build.
-    bool hasTaxRate = false;
-    bool hasBondIssued = false;
-    bool hasDeskCooldown = false;
-    {
-        SqlQuery query;
-        if (prepare("PRAGMA table_info(save_slots);", query.handle)) {
-            while (sqlite3_step(query.handle) == SQLITE_ROW) {
-                const string colName = columnText(query.handle, 1);
-                if (colName == "tax_rate") hasTaxRate = true;
-                if (colName == "bond_issued") hasBondIssued = true;
-                if (colName == "desk_action_cooldown") hasDeskCooldown = true;
-            }
-        }
-    }
-    if (!hasTaxRate) {
-        executeSql("ALTER TABLE save_slots ADD COLUMN tax_rate INTEGER NOT NULL DEFAULT 2;");
-    }
-    if (!hasBondIssued) {
-        executeSql("ALTER TABLE save_slots ADD COLUMN bond_issued INTEGER NOT NULL DEFAULT 0;");
-    }
-    if (!hasDeskCooldown) {
-        executeSql("ALTER TABLE save_slots ADD COLUMN desk_action_cooldown INTEGER NOT NULL DEFAULT 0;");
-    }
-
-    bool hasIsUrgent = false;
-    {
-        SqlQuery query;
-        if (prepare("PRAGMA table_info(events);", query.handle)) {
-            while (sqlite3_step(query.handle) == SQLITE_ROW) {
-                if (columnText(query.handle, 1) == "is_urgent") {
-                    hasIsUrgent = true;
-                }
-            }
-        }
-    }
-    if (!hasIsUrgent) {
-        executeSql("ALTER TABLE events ADD COLUMN is_urgent INTEGER NOT NULL DEFAULT 0;");
-    }
 
     if (getTableRowCount("events") == 0) {
         if (!executeSqlFile(seedSqlPath)) {
@@ -371,8 +323,7 @@ bool DatabaseManager::saveGame(const CityState& state) {
     sqlite3_bind_int(query.handle, 13, state.deskActionCooldown);
 
     if (sqlite3_step(query.handle) != SQLITE_DONE) {
-        lastError_ = sqlite3_errmsg(db_);
-        cerr << "[DatabaseManager] saveGame failed: " << lastError_ << "\n";
+        cerr << "[DatabaseManager] saveGame failed: " << sqlite3_errmsg(db_) << "\n";
         return false;
     }
     return true;
@@ -440,8 +391,7 @@ bool DatabaseManager::logDecision(int slotId, int month, int eventId, const Choi
     sqlite3_bind_int(query.handle, 8, choice.deltaPersonal);
 
     if (sqlite3_step(query.handle) != SQLITE_DONE) {
-        lastError_ = sqlite3_errmsg(db_);
-        cerr << "[DatabaseManager] logDecision failed: " << lastError_ << "\n";
+        cerr << "[DatabaseManager] logDecision failed: " << sqlite3_errmsg(db_) << "\n";
         return false;
     }
     return true;
@@ -559,6 +509,22 @@ vector<RunRecord> DatabaseManager::getPastRuns() {
         runs.push_back(move(r));
     }
     return runs;
+}
+
+// Returns the distinct ending codes the player has unlocked across all finished runs.
+unordered_set<string> DatabaseManager::getUnlockedEndings() {
+    unordered_set<string> unlocked;
+    SqlQuery query;
+    if (!prepare("SELECT DISTINCT ending_code FROM past_runs;", query.handle)) {
+        return unlocked;
+    }
+    while (sqlite3_step(query.handle) == SQLITE_ROW) {
+        const string code = columnText(query.handle, 0);
+        if (!code.empty()) {
+            unlocked.insert(code);
+        }
+    }
+    return unlocked;
 }
 
 // Deletes one finished run from the archives.

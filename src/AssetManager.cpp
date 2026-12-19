@@ -17,43 +17,12 @@ static string resolveTexturePath(const string& key) {
     return "assets/textures/" + key + ".png";
 }
 
-// Builds a placeholder texture when a PNG is missing so the game can still run.
-sf::Texture AssetManager::createFallbackTexture(const string& key) const {
-    unsigned int width = 256;
-    unsigned int height = 256;
-    sf::Color fillColor(52, 78, 112);
-    sf::Color borderColor(180, 155, 95);
-
-    if (key == "office_bg" || key == "office_bg_crisis") {
-        width = Constants::WINDOW_WIDTH;
-        height = Constants::WINDOW_HEIGHT;
-        fillColor = sf::Color(36, 42, 54);
-    } else if (key == "phone_idle" || key == "phone_ringing") {
-        width = 200;
-        height = 170;
-        fillColor = sf::Color(60, 50, 35);
-        borderColor = sf::Color(220, 175, 70);
-    } else if (key == "newspaper_idle") {
-        width = 220;
-        height = 150;
-        fillColor = sf::Color(235, 224, 195);
-        borderColor = sf::Color(70, 60, 48);
-    }
-
-    sf::Image img({width, height}, fillColor);
-
-    const unsigned int border = 4;
-    for (unsigned int y = 0; y < height; ++y) {
-        for (unsigned int x = 0; x < width; ++x) {
-            if (x < border || x >= width - border || y < border || y >= height - border) {
-                img.setPixel({x, y}, borderColor);
-            }
-        }
-    }
-
+// Builds a plain solid-color box when a PNG is missing so the game can still run.
+sf::Texture AssetManager::createFallbackTexture() const {
+    sf::Image img({128, 128}, sf::Color(52, 78, 112));
     sf::Texture tex;
     if (!tex.loadFromImage(img)) {
-        cerr << "[AssetManager] Could not build fallback texture for '" << key << "'.\n";
+        cerr << "[AssetManager] Could not build fallback texture.\n";
     }
     tex.setSmooth(false);
     return tex;
@@ -82,7 +51,7 @@ const sf::Texture& AssetManager::getTexture(const string& key) {
         cerr << "[AssetManager] Missing texture for key '" << key
              << "'. Using fallback placeholder texture.\n";
         fallbackKeys_.insert(key);
-        tex = createFallbackTexture(key);
+        tex = createFallbackTexture();
     }
 
     tex.setSmooth(false);

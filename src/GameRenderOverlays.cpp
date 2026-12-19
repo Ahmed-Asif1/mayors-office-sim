@@ -51,6 +51,17 @@ static void drawNewsEffects(sf::RenderTarget& target, const NewsEntry& story,
     }
 }
 
+// Returns the tier-specific warning footer for a heat rumor story (-20, -40, -60, -75).
+static const char* rumorWarningFooter(int eventId) {
+    switch (eventId) {
+        case -20: return "Warning: Hallway whispers are starting. Keep future deals clean.";
+        case -40: return "Warning: Heavy suspicion. Heat at 40+ ruins an honest re-election.";
+        case -60: return "Warning: Active federal probe. One more scandal could trigger a raid.";
+        case -75: return "Warning: Federal watchlist active! Airport escape is closed and a raid is near.";
+        default:  return "Warning: Investigators are watching City Hall closely.";
+    }
+}
+
 // Draws the paginated Newspaper overlay showing past decisions and red heat-rumor warnings.
 void Game::renderNewspaperView() {
     const sf::Font& font   = assets_.getSerifFont();
@@ -61,9 +72,10 @@ void Game::renderNewspaperView() {
     drawBackdropDim(215);
     drawDoubleFrame(Layout::NEWSPAPER_SHEET, COLOR_PAPER, COLOR_INK_RULE, sf::Color(118, 102, 78));
 
-    // Newspaper masthead
+    // Newspaper masthead (weather reacts to City Hall crisis state)
+    const string weatherLine = city_.isCrisisState() ? "CITY EDITION\nWeather: Storm Watch" : "CITY EDITION\nWeather: Fair";
     drawPanel(window_, Layout::NEWSPAPER_EAR_LEFT, COLOR_PAPER_ALT, COLOR_INK_RULE, 1.0f);
-    drawText(window_, "CITY EDITION\nWeather: Fair", font, 11, COLOR_INK, 205.0f, 51.0f);
+    drawText(window_, weatherLine, font, 11, city_.isCrisisState() ? COLOR_RED : COLOR_INK, 205.0f, 51.0f);
     drawPanel(window_, Layout::NEWSPAPER_EAR_RIGHT, COLOR_PAPER_ALT, COLOR_INK_RULE, 1.0f);
     drawText(window_, "PRICE: 5 CENTS\nCity Hall Desk", font, 11, COLOR_INK, 948.0f, 51.0f);
 
@@ -73,7 +85,7 @@ void Game::renderNewspaperView() {
     drawRule(window_, 196.0f, 104.0f, 888.0f, 1.0f, COLOR_INK_RULE);
 
     drawText(window_, "VOL. CXIV  No. 42", bold, 12, COLOR_INK, 202.0f, 108.0f);
-    drawCenteredText(window_, "CITY HALL, " + toUpperAscii(monthName(city_.currentMonth)) + "  --  YEAR 1",
+    drawCenteredText(window_, "CITY HALL · " + toUpperAscii(monthName(city_.currentMonth)) + " · YEAR 1",
                      bold, 12, COLOR_INK, 640.0f, 108.0f);
     drawRightText(window_, "PAGE " + to_string(newspaperPage_ + 1) + " OF " + to_string(maxNewspaperPage() + 1),
                   bold, 12, COLOR_INK, 1080.0f, 108.0f);
@@ -118,11 +130,11 @@ void Game::renderNewspaperView() {
 
             drawText(window_, headline, bold, 20, isRumor ? COLOR_RED : COLOR_INK, leftX, curY + 26.0f, textW);
             drawRule(window_, leftX, curY + 53.0f, textW, 1.0f, isRumor ? COLOR_RED : sf::Color(186, 172, 146));
-            drawWrappedText(window_, "CITY HALL -- " + story.articleBody, font, 16, COLOR_INK, leftX, curY + 60.0f, textW, 1.24f);
+            drawWrappedText(window_, story.articleBody, font, 16, COLOR_INK, leftX, curY + 60.0f, textW, 1.24f);
 
             if (isRumor) {
-                drawText(window_, "Warning: Investigators are looking closer at City Hall.",
-                         italic, 13, COLOR_RED, leftX, curY + 108.0f);
+                drawText(window_, rumorWarningFooter(story.eventId),
+                         italic, 13, COLOR_RED, leftX, curY + 108.0f, textW);
             } else {
                 drawNewsEffects(window_, story, font, bold, italic, leftX, curY + 108.0f);
             }
@@ -185,15 +197,14 @@ void Game::renderEndingScreen() {
 
     // Left top: story epilogue + prominent front-page photo with editorial caption
     const string photoKey = "ending_" + toLowerAscii(info.code);
-    const string leadStory = "CITY HALL -- " + string(info.epilogue);
     if (assets_.hasTextureFile(photoKey)) {
-        drawWrappedText(window_, leadStory, font, 15, COLOR_INK, 148.0f, 162.0f, 362.0f, 1.24f);
+        drawWrappedText(window_, info.epilogue, font, 15, COLOR_INK, 148.0f, 162.0f, 362.0f, 1.24f);
         drawDoubleFrame(Layout::ENDING_PHOTO, sf::Color(28, 24, 20), COLOR_INK_RULE, sf::Color(168, 148, 112), 2.0f, 3.0f);
         drawFittedSprite(window_, assets_.getTexture(photoKey), Layout::ENDING_PHOTO, 4.0f);
         drawCenteredText(window_, info.photoCaption, italic, 11, COLOR_INK_MUTED,
                          Layout::ENDING_PHOTO.position.x + Layout::ENDING_PHOTO.size.x * 0.5f, 281.0f, 224.0f);
     } else {
-        drawWrappedText(window_, leadStory, font, 16, COLOR_INK, 148.0f, 162.0f, 596.0f, 1.24f);
+        drawWrappedText(window_, info.epilogue, font, 16, COLOR_INK, 148.0f, 162.0f, 596.0f, 1.24f);
     }
 
     // Left middle: 12-month performance chart
@@ -299,8 +310,10 @@ void Game::renderEndingChart(sf::FloatRect chartRect) {
     drawPanel(window_, chartRect, COLOR_PAPER_ALT, sf::Color(92, 74, 52), 1.5f);
     drawText(window_, "TERM PERFORMANCE CHART (M0 - M" + to_string(Constants::MAX_MONTHS) + ")",
              bold, 13, COLOR_INK, chartRect.position.x + 12.0f, chartRect.position.y + 6.0f);
-    drawText(window_, "-- Approval %", bold, 12, colApproval, chartRect.position.x + 356.0f, chartRect.position.y + 7.0f);
-    drawText(window_, "-- Treasury ($k)", bold, 12, colTreasury, chartRect.position.x + 468.0f, chartRect.position.y + 7.0f);
+    drawRule(window_, chartRect.position.x + 344.0f, chartRect.position.y + 14.0f, 14.0f, 3.0f, colApproval);
+    drawText(window_, "Approval %", bold, 12, colApproval, chartRect.position.x + 362.0f, chartRect.position.y + 7.0f);
+    drawRule(window_, chartRect.position.x + 456.0f, chartRect.position.y + 14.0f, 14.0f, 3.0f, colTreasury);
+    drawText(window_, "Treasury ($k)", bold, 12, colTreasury, chartRect.position.x + 474.0f, chartRect.position.y + 7.0f);
 
     const float plotL = chartRect.position.x + 48.0f;
     const float plotR = chartRect.position.x + chartRect.size.x - 52.0f;
@@ -382,7 +395,7 @@ void Game::renderEndingChart(sf::FloatRect chartRect) {
     drawDots(appDots, colApproval);
 }
 
-// Draws the Past Terms Archive showing finished runs from SQLite with Delete and Clear All buttons.
+// Draws the Past Terms Archive & Endings Trophy Gallery screen.
 void Game::renderArchivesView() {
     const sf::Font& uiFont    = assets_.getUiFont();
     const sf::Font& uiBold    = assets_.getUiBoldFont();
@@ -392,13 +405,17 @@ void Game::renderArchivesView() {
     drawBackdropDim(215);
     drawDoubleFrame(Layout::ARCHIVES_SHEET, COLOR_PAPER, COLOR_INK_RULE, sf::Color(118, 102, 78, 255));
 
-    drawCenteredText(window_, "PAST TERMS ARCHIVE", serifBold, 26, COLOR_INK, 640.0f, 50.0f);
-    drawRule(window_, 132.0f, 92.0f, 1016.0f, 2.0f, COLOR_INK_RULE);
-    drawRule(window_, 132.0f, 96.0f, 1016.0f, 1.0f, COLOR_INK_RULE);
+    drawCenteredText(window_, "CITY HALL ARCHIVES", serifBold, 24, COLOR_INK, 640.0f, 44.0f);
+    btnArchivesTabRuns_.draw(window_, uiBold, 13);
+    btnArchivesTabTrophies_.draw(window_, uiBold, 13);
+    drawRule(window_, 132.0f, 126.0f, 1016.0f, 2.0f, COLOR_INK_RULE);
+    drawRule(window_, 132.0f, 130.0f, 1016.0f, 1.0f, COLOR_INK_RULE);
 
-    if (pastRunsCache_.empty()) {
-        drawCenteredText(window_, "No finished terms saved yet.", italic, 19, COLOR_INK_MUTED, 640.0f, 320.0f);
-        drawCenteredText(window_, "Finish a 12-month term (or an early ending) to see it here.", italic, 19, COLOR_INK_MUTED, 640.0f, 350.0f);
+    if (showTrophyTab_) {
+        renderTrophyGallery();
+    } else if (pastRunsCache_.empty()) {
+        drawCenteredText(window_, "No finished terms saved yet.", italic, 19, COLOR_INK_MUTED, 640.0f, 330.0f);
+        drawCenteredText(window_, "Finish a 12-month term (or an early ending) to see it here.", italic, 19, COLOR_INK_MUTED, 640.0f, 360.0f);
     } else {
         const int startIdx = archivesPage_ * RUNS_PER_PAGE;
         const int endIdx = min(static_cast<int>(pastRunsCache_.size()), startIdx + RUNS_PER_PAGE);
@@ -410,7 +427,7 @@ void Game::renderArchivesView() {
                       COLOR_PAPER_ALT, sf::Color(128, 110, 82, 255), 1.0f);
 
             const string title = "#" + to_string(r.runId) + " · " + formatMayorTitle(r.mayorName) + ": " + r.endingTitle;
-            drawText(window_, title, uiBold, 15, COLOR_RED, 148.0f, curY + 10.0f, 868.0f);
+            drawText(window_, title, uiBold, 15, COLOR_RED, 148.0f, curY + 12.0f, 868.0f);
 
             const string stats = "Term: " + to_string(r.monthsSurvived) + "/" + to_string(Constants::MAX_MONTHS) + " Mo"
                                + "  ·  Approval: " + to_string(r.finalPopularity) + "%"
@@ -418,7 +435,7 @@ void Game::renderArchivesView() {
                                + "  ·  Personal: " + formatCurrency(r.finalPersonal)
                                + "  ·  Heat: " + to_string(r.finalHeat) + "%"
                                + "  ·  " + r.completedAt;
-            drawText(window_, stats, uiFont, 13, COLOR_INK, 148.0f, curY + 44.0f, 984.0f);
+            drawText(window_, stats, uiFont, 13, COLOR_INK, 148.0f, curY + 46.0f, 984.0f);
             curY += Layout::ARCHIVES_ROW_STEP_Y;
         }
 
@@ -428,8 +445,100 @@ void Game::renderArchivesView() {
     }
 
     drawRule(window_, 132.0f, 622.0f, 1016.0f, 2.0f, COLOR_INK_RULE);
-    btnArchivesPrev_.draw(window_, uiBold, 13);
-    btnArchivesClear_.draw(window_, uiBold, 13);
+    if (!showTrophyTab_) {
+        btnArchivesPrev_.draw(window_, uiBold, 13);
+        btnArchivesClear_.draw(window_, uiBold, 13);
+        btnArchivesNext_.draw(window_, uiBold, 13);
+    }
     btnArchivesBack_.draw(window_, uiBold, 13);
-    btnArchivesNext_.draw(window_, uiBold, 13);
+
+    if (inspectedTrophy_) {
+        renderTrophyDetailModal();
+    }
+}
+
+// Draws the 8-Ending Trophy Shelf (4x2 grid) inside Archives.
+void Game::renderTrophyGallery() {
+    const sf::Font& uiFont = assets_.getUiFont();
+    const sf::Font& uiBold = assets_.getUiBoldFont();
+    const sf::Font& italic = assets_.getSerifItalicFont();
+
+    const string header = "Endings Unlocked: " + to_string(unlockedEndingsCache_.size())
+                        + " / 8  ·  Click any unlocked trophy to read its front page.";
+    drawCenteredText(window_, header, uiBold, 13, COLOR_INK_MUTED, 640.0f, 142.0f);
+
+    for (size_t i = 0; i < 8; ++i) {
+        const EndingType endingType = ALL_ENDINGS[i];
+        const EndingInfo& info = endingInfo(endingType);
+        const bool unlocked = unlockedEndingsCache_.contains(info.code);
+        const sf::FloatRect& card = trophyCardBounds_[i];
+        const bool hovered = unlocked && !inspectedTrophy_ && card.contains(mouseWorldPos_);
+        const auto [bannerLabel, accentCol] = endingBannerStyle(endingType);
+        (void)bannerLabel;
+
+        const sf::Color fill = unlocked
+            ? (hovered ? sf::Color(250, 245, 228, 255) : COLOR_PAPER_ALT)
+            : sf::Color(222, 214, 194, 255);
+        const sf::Color edge = unlocked
+            ? (hovered ? accentCol : COLOR_GOLD_EDGE)
+            : sf::Color(156, 144, 122, 255);
+        drawPanel(window_, card, fill, edge, hovered ? 2.5f : 1.5f);
+
+        const float centerX = card.position.x + card.size.x * 0.5f;
+        const sf::FloatRect iconBox({centerX - 30.0f, card.position.y + 12.0f}, {60.0f, 60.0f});
+        drawFittedSprite(window_, assets_.getTexture(unlocked ? "trophy_gold" : "trophy_locked"), iconBox, 0.0f);
+
+        // Verdict pill (or "LOCKED")
+        const sf::FloatRect pillRect({centerX - 66.0f, card.position.y + 78.0f}, {132.0f, 22.0f});
+        drawPanel(window_, pillRect,
+                  unlocked ? accentCol : sf::Color(138, 128, 112, 255),
+                  unlocked ? COLOR_INK_RULE : sf::Color(108, 98, 84, 255), 1.0f);
+        drawCenteredText(window_, unlocked ? info.verdictStamp : "LOCKED",
+                         uiBold, 11, sf::Color(250, 245, 232, 255), centerX, pillRect.position.y + 4.0f, 124.0f);
+
+        if (unlocked) {
+            drawWrappedText(window_, info.title, uiBold, 13, COLOR_INK,
+                            card.position.x + 14.0f, card.position.y + 110.0f, card.size.x - 28.0f, 1.22f);
+            drawCenteredText(window_, hovered ? "Open Front Page" : "Click to inspect",
+                             italic, 11, hovered ? accentCol : COLOR_INK_MUTED, centerX, card.position.y + 184.0f);
+        } else {
+            drawWrappedText(window_, info.unlockHint, uiFont, 12, COLOR_INK_MUTED,
+                            card.position.x + 14.0f, card.position.y + 112.0f, card.size.x - 28.0f, 1.25f);
+        }
+    }
+}
+
+// Draws the full newspaper front-page modal for an unlocked trophy.
+void Game::renderTrophyDetailModal() {
+    if (!inspectedTrophy_) {
+        return;
+    }
+
+    const sf::Font& font      = assets_.getSerifFont();
+    const sf::Font& serifBold = assets_.getSerifBoldFont();
+    const sf::Font& italic    = assets_.getSerifItalicFont();
+    const sf::Font& uiBold    = assets_.getUiBoldFont();
+    const EndingInfo& info    = endingInfo(*inspectedTrophy_);
+    const auto [bannerLabel, accentCol] = endingBannerStyle(*inspectedTrophy_);
+
+    drawBackdropDim(195);
+    drawDoubleFrame(Layout::TROPHY_MODAL, COLOR_PAPER, COLOR_INK_RULE, sf::Color(136, 118, 90, 255));
+
+    drawCenteredText(window_, "THE METROPOLITAN CHRONICLE", serifBold, 22, COLOR_INK, 640.0f, 102.0f);
+    drawPanel(window_, Layout::TROPHY_MODAL_BANNER, accentCol, COLOR_INK_RULE, 1.5f);
+    drawCenteredText(window_, bannerLabel, serifBold, 12, sf::Color(250, 244, 230, 255), 640.0f, 143.0f, 700.0f);
+
+    drawCenteredText(window_, info.title, serifBold, 24, accentCol, 640.0f, 172.0f, 720.0f);
+
+    const string photoKey = "ending_" + toLowerAscii(info.code);
+    drawDoubleFrame(Layout::TROPHY_MODAL_PHOTO, sf::Color(28, 24, 20), COLOR_INK_RULE, sf::Color(168, 148, 112), 2.0f, 3.0f);
+    if (assets_.hasTextureFile(photoKey)) {
+        drawFittedSprite(window_, assets_.getTexture(photoKey), Layout::TROPHY_MODAL_PHOTO, 4.0f);
+    }
+    drawCenteredText(window_, info.photoCaption, italic, 12, COLOR_INK_MUTED, 640.0f, 426.0f, 700.0f);
+
+    drawRule(window_, 290.0f, 446.0f, 700.0f, 1.0f, sf::Color(168, 152, 124));
+    drawWrappedText(window_, info.epilogue, font, 15, COLOR_INK, 290.0f, 456.0f, 700.0f, 1.28f);
+
+    btnCloseTrophyModal_.draw(window_, uiBold, 14);
 }

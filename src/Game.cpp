@@ -16,7 +16,7 @@ Game::Game()
     createWindow(false);
 
     if (!db_.initialize(Constants::SCHEMA_PATH, Constants::SEED_PATH)) {
-        statusBanner_ = "Database warning: " + db_.lastError();
+        statusBanner_ = "Database setup failed (check console log).";
     }
 
     // Preload dual fonts and key textures so the first frame never stutters.
@@ -38,6 +38,8 @@ Game::Game()
     assets_.getTexture("icon_heat");
     assets_.getTexture("icon_lock");
     assets_.getTexture("stamp_signed");
+    assets_.getTexture("trophy_gold");
+    assets_.getTexture("trophy_locked");
 
     applyWindowIcon();
 
@@ -52,6 +54,17 @@ Game::Game()
         );
     }
     refreshSlotSummaries();
+    unlockedEndingsCache_ = db_.getUnlockedEndings();
+
+    for (size_t i = 0; i < 8; ++i) {
+        const float col = static_cast<float>(i % 4);
+        const float row = static_cast<float>(i / 4);
+        trophyCardBounds_[i] = sf::FloatRect(
+            {Layout::TROPHY_CARD_START_X + col * Layout::TROPHY_CARD_STEP_X,
+             Layout::TROPHY_CARD_START_Y + row * Layout::TROPHY_CARD_STEP_Y},
+            {Layout::TROPHY_CARD_W, Layout::TROPHY_CARD_H}
+        );
+    }
 
     btnNewTerm_         = UIWidgets::Button(Layout::BTN_PLAY_EMPTY, "Play");
     btnContinue_        = UIWidgets::Button(Layout::BTN_CONTINUE, "Resume", slotSummaries_[0].occupied);
@@ -87,7 +100,11 @@ Game::Game()
 
     btnAdvanceMonth_   = UIWidgets::Button(Layout::BTN_ADVANCE_MONTH, "Answer Calls First", false);
     btnFlee_           = UIWidgets::Button(Layout::BTN_FLEE, "Flee Country", false, true);
-    btnBond_           = UIWidgets::Button(Layout::BTN_BOND, "Emergency Bond (+$45k)", false, true);
+    btnBond_           = UIWidgets::Button(
+        Layout::BTN_BOND,
+        "Emergency Bond (+$" + to_string(Constants::BOND_CASH_INJECTION / 1000) + "k)",
+        false, true
+    );
     btnHubHelp_        = UIWidgets::Button(Layout::BTN_HUB_HELP, "?");
     btnHubMenu_        = UIWidgets::Button(Layout::BTN_HUB_MENU, "Menu");
     btnCloseStatement_ = UIWidgets::Button(Layout::BTN_CLOSE_STATEMENT, "Continue", true, false, true);
@@ -108,6 +125,11 @@ Game::Game()
 
     btnEndingMenu_     = UIWidgets::Button(Layout::BTN_ENDING_MENU, "Main Menu", true, false, true);
     btnEndingArchives_ = UIWidgets::Button(Layout::BTN_ENDING_ARCHIVES, "Past Terms", true, false, true);
+
+    btnArchivesTabRuns_     = UIWidgets::Button(Layout::BTN_ARCHIVES_TAB_RUNS, "Past Terms", true, false, true);
+    btnArchivesTabTrophies_ = UIWidgets::Button(Layout::BTN_ARCHIVES_TAB_TROPHIES, "Trophies (0/8)", true, false, true);
+    btnCloseTrophyModal_    = UIWidgets::Button(Layout::BTN_CLOSE_TROPHY_MODAL, "Close (Esc)", true, false, true);
+    btnCloseTrophyModal_.isReadyAction = true;
 
     btnArchivesPrev_   = UIWidgets::Button(Layout::BTN_ARCHIVES_PREV, "< Newer", true, false, true);
     btnArchivesClear_  = UIWidgets::Button(Layout::BTN_ARCHIVES_CLEAR, "Clear All History", true, true, false);
@@ -436,15 +458,11 @@ void Game::updateOfficeHub() {
     newsHotspot_.caption     = "Newspaper (N)";
     newsHotspot_.hovered     = newsHotspot_.contains(mouseWorldPos_);
 
-    // Rare strategic desk actions (3-month cooldown)
+    // Rare strategic desk actions (labels set once in constructor; only enabled/hover change per frame)
     btnDeskRally_.enabled = city_.canPerformPublicRally();
-    btnDeskRally_.label   = "Public Rally  (-$" + to_string(Constants::RALLY_COST / 1000)
-                          + "k · +" + to_string(Constants::RALLY_POPULARITY_GAIN) + "%)";
     btnDeskRally_.updateHover(mouseWorldPos_);
 
     btnDeskDeal_.enabled = city_.canPerformBackroomDeal();
-    btnDeskDeal_.label   = "Backroom Deal (+$" + to_string(Constants::DEAL_PERSONAL_GAIN / 1000)
-                         + "k · " + to_string(Constants::DEAL_POPULARITY_PENALTY) + "%)";
     btnDeskDeal_.updateHover(mouseWorldPos_);
 
     btnAdvanceMonth_.enabled       = !hasCallsLeft;
@@ -461,7 +479,6 @@ void Game::updateOfficeHub() {
 
     // Only enabled & shown when actually unlocked so the desk stays uncluttered
     btnBond_.enabled = city_.canIssueEmergencyBond();
-    btnBond_.label   = "Emergency Bond (+$" + to_string(Constants::BOND_CASH_INJECTION / 1000) + "k)";
     btnBond_.updateHover(mouseWorldPos_);
 
     btnFlee_.enabled = city_.canFlee();
@@ -532,8 +549,33 @@ void Game::updateDialogue(float dt) {
     btnDialoguePreview_.updateHover(mouseWorldPos_);
 }
 
-// Updates page buttons and per-row Delete buttons on the Past Terms Archive screen.
+// Updates tab buttons, Trophy modal, and pagination on the Archives screen.
 void Game::updateArchives() {
+    btnArchivesTabRuns_.label     = "Past Terms (" + to_string(pastRunsCache_.size()) + ")";
+    btnArchivesTabTrophies_.label = "Trophies (" + to_string(unlockedEndingsCache_.size()) + "/8)";
+    btnArchivesTabRuns_.isReadyAction     = !showTrophyTab_;
+    btnArchivesTabTrophies_.isReadyAction = showTrophyTab_;
+
+    if (inspectedTrophy_) {
+        btnArchivesTabRuns_.hovered = btnArchivesTabTrophies_.hovered = false;
+        btnArchivesPrev_.hovered = btnArchivesNext_.hovered = false;
+        btnArchivesClear_.hovered = btnArchivesBack_.hovered = false;
+        btnCloseTrophyModal_.updateHover(mouseWorldPos_);
+        return;
+    }
+
+    btnArchivesTabRuns_.updateHover(mouseWorldPos_);
+    btnArchivesTabTrophies_.updateHover(mouseWorldPos_);
+    btnArchivesBack_.bounds = showTrophyTab_
+        ? sf::FloatRect({525.0f, Layout::BTN_ARCHIVES_BACK.position.y}, Layout::BTN_ARCHIVES_BACK.size)
+        : Layout::BTN_ARCHIVES_BACK;
+    btnArchivesBack_.updateHover(mouseWorldPos_);
+
+    if (showTrophyTab_) {
+        btnArchivesPrev_.hovered = btnArchivesNext_.hovered = btnArchivesClear_.hovered = false;
+        return;
+    }
+
     const int maxPage = maxArchivesPage();
     if (archivesPage_ > maxPage) {
         archivesPage_ = maxPage;
@@ -547,7 +589,6 @@ void Game::updateArchives() {
     btnArchivesPrev_.updateHover(mouseWorldPos_);
     btnArchivesNext_.updateHover(mouseWorldPos_);
     btnArchivesClear_.updateHover(mouseWorldPos_);
-    btnArchivesBack_.updateHover(mouseWorldPos_);
 
     for (auto& [runId, btn] : archiveDeleteButtons_) {
         btn.updateHover(mouseWorldPos_);
@@ -607,12 +648,14 @@ void Game::openNewspaper() {
     screen_ = ScreenState::NEWSPAPER_VIEW;
 }
 
-// Loads all finished runs from SQLite and opens the Past Terms Archive overlay.
+// Loads all finished runs and unlocked endings from SQLite and opens the Archives screen.
 void Game::openArchives() {
     audio_.stopAllSfx();
     audio_.playSfx("page_flip");
     confirmOverwriteMenu_ = false;
-    pastRunsCache_ = db_.getPastRuns();
+    inspectedTrophy_.reset();
+    pastRunsCache_        = db_.getPastRuns();
+    unlockedEndingsCache_ = db_.getUnlockedEndings();
     archivesPage_ = 0;
     rebuildArchivesDeleteButtons();
     screen_ = ScreenState::ARCHIVES_VIEW;
@@ -623,9 +666,11 @@ void Game::returnToMainMenu() {
     audio_.stopAllSfx();
     showTutorial_ = false;
     confirmOverwriteMenu_ = false;
+    inspectedTrophy_.reset();
     stampedChoiceIdx_.reset();
     popups_.clear();
     refreshSlotSummaries();
+    unlockedEndingsCache_ = db_.getUnlockedEndings();
     audio_.playMusic("menu_theme.ogg");
     screen_ = ScreenState::MAIN_MENU;
 }
@@ -872,7 +917,7 @@ void Game::onChoiceSelected(const ChoiceData& choice) {
     screen_ = ScreenState::OFFICE_HUB;
 }
 
-// Fires when a 15-second Urgent crisis call runs out of time: Mayor stalls, loses 5% approval.
+// Fires when a 15-second Urgent crisis call runs out of time: Mayor freezes, loses 5% approval & gains +3 heat.
 void Game::onUrgentCallTimedOut() {
     if (!currentEvent_) {
         return;
@@ -884,10 +929,13 @@ void Game::onUrgentCallTimedOut() {
 
     ChoiceData timeoutLog;
     timeoutLog.deltaPopularity = Constants::URGENT_TIMEOUT_POPULARITY_PENALTY;
-    timeoutLog.newsHeadline    = "MAYOR STALLS DURING URGENT CRISIS";
-    timeoutLog.newsBody        = "City Hall missed a live crisis deadline, leaving officials scrambling for direction.";
+    timeoutLog.deltaHeat       = Constants::URGENT_TIMEOUT_HEAT_PENALTY;
+    timeoutLog.newsHeadline    = "MAYOR FREEZES ON LIVE CRISIS LINE";
+    timeoutLog.newsBody        = "The emergency line went dead after the Mayor froze on a live crisis call. "
+                                 "Department chiefs scrambled alone while reporters questioned who is running City Hall.";
 
     db_.logDecision(city_.slotId, city_.currentMonth, eventId, timeoutLog);
+    checkAndLogHeatRumors();
     db_.saveGame(city_);
 
     audio_.playSfx("gavel");
@@ -922,8 +970,8 @@ void Game::onPublicRallyClicked() {
     ChoiceData rallyLog;
     rallyLog.deltaPopularity = Constants::RALLY_POPULARITY_GAIN;
     rallyLog.deltaReserves   = -Constants::RALLY_COST;
-    rallyLog.newsHeadline    = "MAYOR HOLDS DOWNTOWN PUBLIC RALLY";
-    rallyLog.newsBody        = "Voters packed City Hall steps as the Mayor pitched neighborhood priorities.";
+    rallyLog.newsHeadline    = "MAYOR RALLIES VOTERS ON CITY HALL STEPS";
+    rallyLog.newsBody        = "Hundreds stood on the marble steps in the afternoon sun as the Mayor promised cleaner streets and fair taxes.";
 
     db_.saveGame(city_);
     db_.logDecision(city_.slotId, city_.currentMonth, Constants::DESK_ACTION_LOG_EVENT_ID, rallyLog);
@@ -935,7 +983,7 @@ void Game::onPublicRallyClicked() {
     updateMusicForState();
 }
 
-// Rare Desk Action 2: Gain +$14,000 Personal Cash at +10 Hidden Heat & -3% Approval (3-month cooldown).
+// Rare Desk Action 2: Gain +$12,000 Personal Cash at +10 Hidden Heat & -3% Approval (3-month cooldown).
 void Game::onBackroomDealClicked() {
     const int prevPop  = city_.popularity;
     const int prevPers = city_.personalBalance;
@@ -1007,9 +1055,9 @@ void Game::onEmergencyBondClicked() {
     bondLog.deltaPopularity = Constants::BOND_POPULARITY_PENALTY;
     bondLog.deltaReserves   = Constants::BOND_CASH_INJECTION;
     bondLog.deltaPersonal   = 0;
-    bondLog.newsHeadline    = "CITY HALL ISSUES EMERGENCY BAILOUT BOND";
-    bondLog.newsBody        = "Faced with a cash crunch, the Mayor floated an emergency debt note "
-                              "adding quick reserves at the cost of higher monthly upkeep.";
+    bondLog.newsHeadline    = "CITY HALL SIGNS EMERGENCY BANK LOAN";
+    bondLog.newsBody        = "With city accounts running dry, the Mayor floated a costly bailout bond "
+                              "to make payroll, adding steep monthly payments.";
 
     db_.saveGame(city_);
     db_.logDecision(city_.slotId, city_.currentMonth, Constants::BOND_LOG_EVENT_ID, bondLog);
@@ -1050,6 +1098,7 @@ void Game::triggerEnding(EndingType ending, int monthsSurvived) {
     db_.recordPastRun(city_, ending_, endingMonthsSurvived_);
     db_.deleteSaveSlot(city_.slotId);
     refreshSlotSummaries();
+    unlockedEndingsCache_ = db_.getUnlockedEndings();
 
     audio_.stopAllSfx();
     switch (ending) {

@@ -25,7 +25,7 @@ public:
     bool hasAnyFallback() const { return !fallbackKeys_.empty() || fontUsedFallback_; }
 
 private:
-    sf::Texture createFallbackTexture(const std::string& key) const;
+    sf::Texture createFallbackTexture() const;
     void ensureFontsLoaded();
 
     std::unordered_map<std::string, sf::Texture> textures_;

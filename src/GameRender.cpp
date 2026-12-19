@@ -172,8 +172,10 @@ void Game::renderMainMenu() {
     btnArchives_.draw(window_, uiBold, 13);
     btnExit_.draw(window_, uiBold, 13);
 
-    drawCenteredText(window_, "F11 Fullscreen  ·  M Mute Audio", uiFont, 12,
-                     sf::Color(156, 146, 132, 255), 640.0f, 590.0f);
+    const string footer = "F11 Fullscreen  ·  M Mute Audio  ·  Endings Unlocked: "
+                        + to_string(unlockedEndingsCache_.size()) + "/8";
+    drawCenteredText(window_, footer, uiFont, 12,
+                     sf::Color(168, 158, 142, 255), 640.0f, 590.0f);
 }
 
 // Draws the uncluttered icon + number top HUD bar with smoothly animated bars and rolling figures.
@@ -555,7 +557,7 @@ void Game::renderEventDialogue() {
 
     const string bottomCue = !isTypewriterFinished()
         ? "Click or press Space to skip"
-        : ("Choose a decision (1–" + to_string(max<size_t>(1, choiceCards_.size())) + ")");
+        : ("Pick an option (1-" + to_string(max<size_t>(1, choiceCards_.size())) + ")");
     drawText(window_, bottomCue, uiFont, 12, COLOR_INK_MUTED, 368.0f, 350.0f);
 
     // Suzerain-style choice cards

@@ -24,6 +24,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -34,7 +35,7 @@ public:
 
 private:
     static constexpr int NEWS_PER_PAGE = 3;
-    static constexpr int RUNS_PER_PAGE = 6;
+    static constexpr int RUNS_PER_PAGE = 5;
 
     // One rising stat delta badge displayed briefly under the HUD after a decision or action.
     struct FloatingPopup {
@@ -95,6 +96,8 @@ private:
     void renderEndingScreen();
     void renderEndingChart(sf::FloatRect chartRect);
     void renderArchivesView();
+    void renderTrophyGallery();
+    void renderTrophyDetailModal();
 
     // Gameplay actions and screen transitions (src/Game.cpp)
     void refreshSlotSummaries();
@@ -142,6 +145,10 @@ private:
     std::vector<NewsEntry> newsCache_;
     std::vector<HistoryPoint> historyCache_;
     std::vector<RunRecord> pastRunsCache_;
+    std::unordered_set<std::string> unlockedEndingsCache_;
+    bool showTrophyTab_ = false;
+    std::optional<EndingType> inspectedTrophy_;
+    std::array<sf::FloatRect, 8> trophyCardBounds_;
     bool newsBadge_ = false;
     bool breakingNewsBadge_ = false;
     bool nextCallIsUrgent_ = false;
@@ -215,6 +222,9 @@ private:
     UIWidgets::Button btnNewsNext_;
     UIWidgets::Button btnEndingMenu_;
     UIWidgets::Button btnEndingArchives_;
+    UIWidgets::Button btnArchivesTabRuns_;
+    UIWidgets::Button btnArchivesTabTrophies_;
+    UIWidgets::Button btnCloseTrophyModal_;
     UIWidgets::Button btnArchivesBack_;
     UIWidgets::Button btnArchivesClear_;
     UIWidgets::Button btnArchivesPrev_;

@@ -58,6 +58,7 @@ namespace Constants {
     // Timed urgent crisis calls
     constexpr float URGENT_CALL_SECONDS               = 15.0f;
     constexpr int   URGENT_TIMEOUT_POPULARITY_PENALTY = -5;
+    constexpr int   URGENT_TIMEOUT_HEAT_PENALTY       = 3;
 
     // Thresholds for endings, fleeing, crisis visuals, and crisis music
     constexpr int HEAT_HOUSE_RAID_THRESHOLD     = 85;

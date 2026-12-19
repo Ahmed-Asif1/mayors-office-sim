@@ -292,12 +292,11 @@ EndingType simulateSingleRun(const CachedCampaign& camp, BotPolicy policy,
 // Runs 10,000 simulated playthroughs (9,300 random + 700 across 7 strategies)
 // to verify all 8 endings are reachable and balanced.
 int main(int argc, char* argv[]) {
-    namespace fs = filesystem;
     error_code ec;
-    if (!fs::exists("assets", ec) && argc > 0 && argv[0] != nullptr) {
-        const fs::path exeDir = fs::absolute(fs::path(argv[0]), ec).parent_path();
-        if (!ec && fs::exists(exeDir / "assets", ec)) {
-            fs::current_path(exeDir, ec);
+    if (!filesystem::exists("assets", ec) && argc > 0 && argv[0] != nullptr) {
+        const filesystem::path exeDir = filesystem::absolute(filesystem::path(argv[0]), ec).parent_path();
+        if (!ec && filesystem::exists(exeDir / "assets", ec)) {
+            filesystem::current_path(exeDir, ec);
         }
     }
 
@@ -312,7 +311,7 @@ int main(int argc, char* argv[]) {
     {
         DatabaseManager db(simDbPath);
         if (!db.initialize(Constants::SCHEMA_PATH, Constants::SEED_PATH)) {
-            cerr << "[FAIL] Could not initialize database for SimBot: " << db.lastError() << "\n";
+            cerr << "[FAIL] Could not initialize database for SimBot.\n";
             pauseIfInteractive(argc, argv);
             return 1;
         }
@@ -346,17 +345,6 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    const EndingType allEndings[] = {
-        EndingType::BANKRUPTCY,
-        EndingType::VOTED_OUT_EARLY,
-        EndingType::HOUSE_RAID,
-        EndingType::AIRPORT_ESCAPE,
-        EndingType::CAUGHT_FLEEING,
-        EndingType::HONEST_REELECTION,
-        EndingType::CORRUPT_REELECTION,
-        EndingType::VOTED_OUT_ELECTION
-    };
-
     bool allReachable = true;
     bool noneAbove60 = true;
 
@@ -365,7 +353,7 @@ int main(int argc, char* argv[]) {
          << setw(12) << "PERCENT" << "\n";
     cout << "---------------------------------------------------------\n";
 
-    for (EndingType e : allEndings) {
+    for (EndingType e : ALL_ENDINGS) {
         const int c = counts[e];
         const double pct = (100.0 * static_cast<double>(c)) / static_cast<double>(NUM_RUNS);
         cout << left << setw(24) << endingInfo(e).code

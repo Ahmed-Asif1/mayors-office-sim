@@ -102,13 +102,20 @@ void Game::handleKeyPressed(const sf::Event::KeyPressed& keyEvent) {
             }
             break;
         case ScreenState::ARCHIVES_VIEW:
-            if (key == sf::Keyboard::Key::Escape) {
+            if (inspectedTrophy_) {
+                if (key == sf::Keyboard::Key::Escape ||
+                    key == sf::Keyboard::Key::Space ||
+                    key == sf::Keyboard::Key::Enter) {
+                    audio_.playSfx("page_flip");
+                    inspectedTrophy_.reset();
+                }
+            } else if (key == sf::Keyboard::Key::Escape) {
                 returnToMainMenu();
-            } else if (key == sf::Keyboard::Key::Left && archivesPage_ > 0) {
+            } else if (!showTrophyTab_ && key == sf::Keyboard::Key::Left && archivesPage_ > 0) {
                 audio_.playSfx("page_flip");
                 --archivesPage_;
                 rebuildArchivesDeleteButtons();
-            } else if (key == sf::Keyboard::Key::Right && archivesPage_ < maxArchivesPage()) {
+            } else if (!showTrophyTab_ && key == sf::Keyboard::Key::Right && archivesPage_ < maxArchivesPage()) {
                 audio_.playSfx("page_flip");
                 ++archivesPage_;
                 rebuildArchivesDeleteButtons();
@@ -429,16 +436,55 @@ void Game::handleEndingClick(sf::Vector2f mousePos) {
     }
 }
 
-// Handles pagination, Clear All History, and per-row Delete buttons on the Archives screen.
+// Handles tab switches, trophy modal clicks, pagination, Clear All, and per-row Delete on Archives.
 void Game::handleArchivesClick(sf::Vector2f mousePos) {
+    if (inspectedTrophy_) {
+        if (btnCloseTrophyModal_.contains(mousePos) || !Layout::TROPHY_MODAL.contains(mousePos)) {
+            audio_.playSfx("page_flip");
+            inspectedTrophy_.reset();
+        }
+        return;
+    }
+
+    if (btnArchivesTabRuns_.contains(mousePos)) {
+        if (showTrophyTab_) {
+            audio_.playSfx("page_flip");
+            showTrophyTab_ = false;
+        }
+        return;
+    }
+    if (btnArchivesTabTrophies_.contains(mousePos)) {
+        if (!showTrophyTab_) {
+            audio_.playSfx("page_flip");
+            showTrophyTab_ = true;
+        }
+        return;
+    }
+
     if (btnArchivesBack_.contains(mousePos)) {
         returnToMainMenu();
         return;
     }
+
+    if (showTrophyTab_) {
+        for (size_t i = 0; i < 8; ++i) {
+            if (trophyCardBounds_[i].contains(mousePos)) {
+                const EndingType endingType = ALL_ENDINGS[i];
+                if (unlockedEndingsCache_.contains(endingInfo(endingType).code)) {
+                    audio_.playSfx("page_flip");
+                    inspectedTrophy_ = endingType;
+                }
+                return;
+            }
+        }
+        return;
+    }
+
     if (!pastRunsCache_.empty() && btnArchivesClear_.contains(mousePos)) {
         audio_.playSfx("stamp_thud");
         db_.clearAllPastRuns();
         pastRunsCache_.clear();
+        unlockedEndingsCache_.clear();
         archivesPage_ = 0;
         rebuildArchivesDeleteButtons();
         return;
@@ -460,7 +506,8 @@ void Game::handleArchivesClick(sf::Vector2f mousePos) {
         if (btn.contains(mousePos)) {
             audio_.playSfx("stamp_thud");
             db_.deletePastRun(runId);
-            pastRunsCache_ = db_.getPastRuns();
+            pastRunsCache_        = db_.getPastRuns();
+            unlockedEndingsCache_ = db_.getUnlockedEndings();
             rebuildArchivesDeleteButtons();
             return;
         }

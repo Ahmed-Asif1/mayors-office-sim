@@ -160,12 +160,17 @@ bool CityState::performBackroomDeal() {
     return true;
 }
 
-// Hesitating until a timed urgent call expires costs approval and closes that call.
+// Hesitating until a timed urgent call expires costs approval, adds hidden heat, and closes the call.
 void CityState::applyCallTimeout() {
     popularity = clamp(
         popularity + Constants::URGENT_TIMEOUT_POPULARITY_PENALTY,
         Constants::MIN_POPULARITY,
         Constants::MAX_POPULARITY
+    );
+    corruptionHeat = clamp(
+        corruptionHeat + Constants::URGENT_TIMEOUT_HEAT_PENALTY,
+        Constants::MIN_HEAT,
+        Constants::MAX_HEAT
     );
     ++eventsCompletedInMonth;
 }

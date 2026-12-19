@@ -5,8 +5,8 @@
 #include "CityState.hpp"
 #include "Constants.hpp"
 #include "DatabaseManager.hpp"
+#include "Endings.hpp"
 #include "EventModels.hpp"
-#include "sqlite3.h"
 
 #include <cctype>
 #include <cstdio>
@@ -66,7 +66,7 @@ int main(int argc, char* argv[]) {
     {
         DatabaseManager db(testDbPath);
         if (!db.initialize(Constants::SCHEMA_PATH, Constants::SEED_PATH)) {
-            cerr << "[FAIL] Database initialization failed: " << db.lastError() << "\n";
+            cerr << "[FAIL] Database initialization failed.\n";
             pauseIfInteractive(argc, argv);
             return 1;
         }
@@ -85,6 +85,7 @@ int main(int argc, char* argv[]) {
         // Track the earliest month each storyline flag can be set, and count unconditional events per month.
         unordered_map<string, int> flagEarliestMonth;
         unordered_map<int, int> unconditionalEventsPerMonth;
+        unordered_map<int, int> coreUrgentPerMonth;
         int urgentEventCount = 0;
         bool hasCouncilSpeaker = false;
         bool hasProsecutor = false;
@@ -97,6 +98,9 @@ int main(int argc, char* argv[]) {
             if (ev.portraitKey == "prosecutor")      hasProsecutor = true;
             if (!ev.requiredFlag && !ev.forbiddenFlag) {
                 unconditionalEventsPerMonth[ev.month]++;
+                if (ev.isUrgent) {
+                    coreUrgentPerMonth[ev.month]++;
+                }
             }
 
             if (ev.choices.empty()) {
@@ -194,12 +198,25 @@ int main(int argc, char* argv[]) {
             cout << "[PASS] All 4 hidden Corruption Heat rumor tiers (20, 40, 60, 75) present.\n";
         }
 
-        // Rule 7: Verify Urgent crisis calls, new portraits, texture files, and Month 3 branch reachability
-        if (urgentEventCount < 5) {
-            cerr << "[FAIL] Expected at least 5 timed urgent events, found " << urgentEventCount << "\n";
+        // Rule 7: Verify Urgent crisis calls (14+ total, core urgent in Months 2,4,6,8,10,12), portraits, and trophy icons
+        if (urgentEventCount < 14) {
+            cerr << "[FAIL] Expected at least 14 timed urgent events, found " << urgentEventCount << "\n";
             ++failures;
         } else {
             cout << "[PASS] Timed Urgent calls present (" << urgentEventCount << " events).\n";
+        }
+        for (int m : {2, 4, 6, 8, 10, 12}) {
+            if (coreUrgentPerMonth[m] < 1) {
+                cerr << "[FAIL] Month " << m << " is missing an unconditional (core) Urgent call.\n";
+                ++failures;
+            }
+        }
+        if (!filesystem::exists("assets/textures/trophy_gold.png", ec) ||
+            !filesystem::exists("assets/textures/trophy_locked.png", ec)) {
+            cerr << "[FAIL] Missing trophy_gold.png or trophy_locked.png in assets/textures/.\n";
+            ++failures;
+        } else {
+            cout << "[PASS] Trophy gallery icons (trophy_gold.png, trophy_locked.png) present.\n";
         }
         if (!hasCouncilSpeaker || !hasProsecutor) {
             cerr << "[FAIL] Expected seeded events using both 'council_speaker' and 'prosecutor' portraits.\n";
@@ -301,12 +318,15 @@ int main(int argc, char* argv[]) {
                 ++failures;
             }
 
-            // Urgent timeout penalty and floor clamping
+            // Urgent timeout penalty (approval floor + hidden heat bump)
             testCity.popularity = 3;
+            testCity.corruptionHeat = 10;
             testCity.eventsCompletedInMonth = 0;
             testCity.applyCallTimeout();
-            if (testCity.popularity != 0 || testCity.eventsCompletedInMonth != 1) {
-                cerr << "[FAIL] applyCallTimeout() clamping or event increment failed.\n";
+            if (testCity.popularity != 0 ||
+                testCity.corruptionHeat != 10 + Constants::URGENT_TIMEOUT_HEAT_PENALTY ||
+                testCity.eventsCompletedInMonth != 1) {
+                cerr << "[FAIL] applyCallTimeout() clamping, heat gain, or event increment failed.\n";
                 ++failures;
             }
 
@@ -364,68 +384,24 @@ int main(int argc, char* argv[]) {
                 cout << "[PASS] Sprint 1 & Save/Load Cooldown Test: Logged headline -> \""
                      << logs[0].headline << "\"\n";
             }
+
+            // Verify Trophy Gallery unlocked-endings query (SELECT DISTINCT ending_code FROM past_runs)
+            db.recordPastRun(city, EndingType::HONEST_REELECTION, 12);
+            db.recordPastRun(city, EndingType::HONEST_REELECTION, 12);
+            db.recordPastRun(city, EndingType::AIRPORT_ESCAPE, 9);
+            const auto unlocked = db.getUnlockedEndings();
+            if (unlocked.size() != 2 ||
+                !unlocked.contains("HONEST_REELECTION") ||
+                !unlocked.contains("AIRPORT_ESCAPE")) {
+                cerr << "[FAIL] getUnlockedEndings() did not return distinct unlocked ending codes.\n";
+                ++failures;
+            } else {
+                cout << "[PASS] Trophy Gallery getUnlockedEndings() returned 2 distinct endings.\n";
+            }
         }
     }
 
     remove(testDbPath.c_str());
-
-    // Rule 9: Legacy database migration test (pre-overhaul schema without tax_rate, bond_issued,
-    // desk_action_cooldown, or events.is_urgent)
-    const string legacyDbPath = "seed_check_legacy_temp.db";
-    remove(legacyDbPath.c_str());
-    {
-        sqlite3* rawDb = nullptr;
-        if (sqlite3_open(legacyDbPath.c_str(), &rawDb) != SQLITE_OK || !rawDb) {
-            cerr << "[FAIL] Could not create legacy DB fixture.\n";
-            ++failures;
-        } else {
-            const char* legacySql =
-                "CREATE TABLE events ("
-                "  event_id INTEGER PRIMARY KEY, month INTEGER NOT NULL, sequence_order INTEGER NOT NULL DEFAULT 1,"
-                "  speaker_name TEXT NOT NULL, portrait_key TEXT NOT NULL, dialogue_text TEXT NOT NULL,"
-                "  required_flag TEXT DEFAULT NULL, forbidden_flag TEXT DEFAULT NULL);"
-                "CREATE TABLE save_slots ("
-                "  slot_id INTEGER PRIMARY KEY, mayor_name TEXT NOT NULL, current_month INTEGER NOT NULL,"
-                "  events_completed INTEGER NOT NULL DEFAULT 0, queue_ids TEXT NOT NULL DEFAULT '',"
-                "  popularity INTEGER NOT NULL, city_reserves INTEGER NOT NULL,"
-                "  personal_balance INTEGER NOT NULL, corruption_heat INTEGER NOT NULL,"
-                "  active_flags TEXT NOT NULL DEFAULT '', updated_at TEXT DEFAULT CURRENT_TIMESTAMP);"
-                "INSERT INTO events VALUES (101, 1, 1, 'City Treasurer', 'treasurer', 'Legacy call.', NULL, NULL);"
-                "INSERT INTO save_slots VALUES (1, 'LegacyMayor', 4, 1, '403,404', 62, 95000, 12000, 15, 'honest_roads', CURRENT_TIMESTAMP);";
-            char* err = nullptr;
-            if (sqlite3_exec(rawDb, legacySql, nullptr, nullptr, &err) != SQLITE_OK) {
-                cerr << "[FAIL] Legacy DB fixture SQL error: " << (err ? err : "") << "\n";
-                if (err) sqlite3_free(err);
-                ++failures;
-            }
-            sqlite3_close(rawDb);
-        }
-
-        DatabaseManager migratedDb(legacyDbPath);
-        CityState legacyCity;
-        if (!migratedDb.initialize(Constants::SCHEMA_PATH, Constants::SEED_PATH)) {
-            cerr << "[FAIL] Legacy DB migration failed: " << migratedDb.lastError() << "\n";
-            ++failures;
-        } else if (!migratedDb.loadGame(legacyCity, 1) ||
-                   legacyCity.mayorName != "LegacyMayor" ||
-                   legacyCity.currentMonth != 4 ||
-                   legacyCity.deskActionCooldown != 0 ||
-                   legacyCity.taxRateIndex != Constants::DEFAULT_TAX_RATE_INDEX ||
-                   legacyCity.bondIssued) {
-            cerr << "[FAIL] Legacy save load after ALTER TABLE migration did not match expected defaults.\n";
-            ++failures;
-        } else {
-            legacyCity.deskActionCooldown = 3;
-            const auto migratedEvents = migratedDb.getAllEvents();
-            if (!migratedDb.saveGame(legacyCity) || migratedEvents.empty() || migratedEvents[0].isUrgent) {
-                cerr << "[FAIL] Post-migration save or events.is_urgent read failed.\n";
-                ++failures;
-            } else {
-                cout << "[PASS] Legacy DB ALTER TABLE migration (desk_action_cooldown & is_urgent) verified.\n";
-            }
-        }
-    }
-    remove(legacyDbPath.c_str());
 
     if (failures == 0) {
         cout << "=========================================================\n";

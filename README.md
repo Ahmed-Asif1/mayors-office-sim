@@ -25,7 +25,7 @@ A 12-month political city-management game written in **C++20** with **SFML 3.1.0
 
 You serve one **12-month term** in City Hall. Every month, two callers ring your desk phone: the City Treasurer, Police Chief, Chronicle Editor, City Judge, Council Speaker, Labor Union Boss, Federal Prosecutor, real-estate developer Victor Vance, Don Moretti, and civic activists.
 
-Every choice you sign updates the city's books, prints a front-page story, and sets story flags that unlock or block follow-up calls across **48 events and 152 choices** (including **10 timed 15-second Urgent crisis calls** and **6 multi-month story arcs**).
+Every choice you sign updates the city's books, prints a front-page story, and sets story flags that unlock or block follow-up calls across **48 events and 152 choices** (including **16 timed 15-second Urgent crisis calls** with core urgent calls in Months 2, 4, 6, 8, 10, and 12, plus **6 multi-month story arcs**).
 
 ### The Four Stats
 
@@ -42,7 +42,7 @@ Every choice you sign updates the city's books, prints a front-page story, and s
 - **Desk Actions (3-Month Cooldown):** Pick **Public Rally** (`-$15k` Treasury, `+6%` Approval) or **Backroom Deal** (`+$12k` Personal, `-3%` Approval, `+10` hidden Heat) once every 3 months.
 - **Emergency Bond & Flee Country:** Stay out of sight until unlocked (`Treasury < $20,000` for a one-time `+$45k` bond; `Personal >= $120,000` to attempt an airport escape).
 - **Blind Mode (`H`):** Hides stat preview pills during phone calls if you want to play purely from the dialogue.
-- **3 Saves & Past Terms Archive:** Auto-saves after every decision, desk action, and month across `Save 1-3`, and records every finished run in the Archive.
+- **3 Saves, Past Terms Archive & 8-Ending Trophy Gallery:** Auto-saves after every decision, desk action, and month across `Save 1-3`. Inside **Archives**, switch between **Past Terms** and the **Trophies (X/8)** shelf to inspect unlocked front-page endings or read hints for locked ones.
 
 ---
 
@@ -102,7 +102,7 @@ Mayor Game/
 ├── run_tests.bat              # Runs SeedCheck.exe and SimBot.exe
 ├── include/                   # C++20 headers (.hpp)
 │   ├── Constants.hpp          # Balance numbers, thresholds, audio defaults, file paths
-│   ├── Endings.hpp            # Ending codes, headlines, verdicts, and epilogues
+│   ├── Endings.hpp            # Ending codes, headlines, verdicts, epilogues, and trophy unlock hints
 │   ├── EventModels.hpp        # Data structs, enums (ScreenState, EndingType), trimText
 │   ├── CityState.hpp          # Pure game rules (zero SFML headers)
 │   ├── DatabaseManager.hpp    # SQLite3 wrapper and prepared-statement queries (SqlQuery RAII)
@@ -114,17 +114,17 @@ Mayor Game/
 ├── src/                       # C++20 source files (.cpp)
 │   ├── main.cpp               # High-DPI + working directory setup -> Game::run()
 │   ├── CityState.cpp          # Choice gating, clamping, tax/upkeep math, 8 ending checks
-│   ├── DatabaseManager.cpp    # Schema/seed init, UPSERT saves, news, chart history, archives
-│   ├── Endings.cpp            # All 8 ending titles, captions, and stories
-│   ├── AssetManager.cpp       # Texture & font loading with procedural fallback boxes
+│   ├── DatabaseManager.cpp    # Schema/seed init, UPSERT saves, news, chart history, archives, unlocked trophies
+│   ├── Endings.cpp            # All 8 ending titles, captions, stories, and trophy hints
+│   ├── AssetManager.cpp       # Texture & font loading with plain solid-color fallback boxes
 │   ├── AudioManager.cpp       # Fade-out -> swap -> fade-in music and per-SFX scaling
 │   ├── UIWidgets.cpp          # Wrapping, fitting, currency helpers, widgets
 │   ├── Game.cpp               # Window setup, 60 FPS loop, update(), gameplay actions
 │   ├── GameInput.cpp          # Mouse and keyboard routing for every screen and modal
 │   ├── GameRender.cpp         # Main menu, HUD, office desk, summary popup, tutorial, call screen
-│   └── GameRenderOverlays.cpp # Newspaper, special-edition ending + chart, archives
+│   └── GameRenderOverlays.cpp # Newspaper, special-edition ending + chart, archives & trophy gallery
 ├── tests/
-│   ├── seed_check.cpp         # Validates all 48 events, 152 choices, story chains, and DB migration
+│   ├── seed_check.cpp         # Validates all 48 events, 152 choices, 16 urgent calls, story chains, and unlocked trophies
 │   └── sim_bot.cpp            # 10,000-run balance simulator across all 8 endings
 ├── third_party/
 │   ├── sqlite3.c / .h         # Embedded SQLite 3.54.1
@@ -133,7 +133,7 @@ Mayor Game/
 └── assets/
     ├── sql/                   # schema.sql (7 tables) and seed.sql (48 events, 152 choices, 4 rumors)
     ├── fonts/                 # 3 editorial serif TrueType fonts (paired with Segoe UI sans-serif)
-    ├── textures/              # Normal/crisis office, idle/ringing phone, idle/breaking paper, 12 portraits, 6 UI icons/stamp, 8 ending photos
+    ├── textures/              # Normal/crisis office, idle/ringing phone, idle/breaking paper, 12 portraits, 8 UI icons/trophies/stamp, 8 ending photos
     └── audio/                 # 8 OGG music tracks (-18 LUFS) + 9 WAV sound effects
 ```
 

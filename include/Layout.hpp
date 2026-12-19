@@ -101,16 +101,33 @@ namespace Layout {
     constexpr sf::FloatRect BTN_ENDING_MENU({380.0f, 634.0f}, {240.0f, 42.0f});
     constexpr sf::FloatRect BTN_ENDING_ARCHIVES({660.0f, 634.0f}, {240.0f, 42.0f});
 
-    // Archives screen
+    // Archives & Trophy Gallery screen
     constexpr sf::FloatRect ARCHIVES_SHEET({100.0f, 32.0f}, {1080.0f, 656.0f});
-    constexpr float ARCHIVES_ROW_X      = 132.0f;
-    constexpr float ARCHIVES_ROW_START_Y = 112.0f;
-    constexpr float ARCHIVES_ROW_W      = 1016.0f;
-    constexpr float ARCHIVES_ROW_H      = 76.0f;
-    constexpr float ARCHIVES_ROW_STEP_Y = 84.0f;
-    constexpr float ARCHIVES_DEL_BTN_X  = 1032.0f;
-    constexpr float ARCHIVES_DEL_BTN_W  = 104.0f;
-    constexpr float ARCHIVES_DEL_BTN_H  = 28.0f;
+    constexpr sf::FloatRect BTN_ARCHIVES_TAB_RUNS({420.0f, 84.0f}, {214.0f, 34.0f});
+    constexpr sf::FloatRect BTN_ARCHIVES_TAB_TROPHIES({646.0f, 84.0f}, {214.0f, 34.0f});
+
+    constexpr float ARCHIVES_ROW_X       = 132.0f;
+    constexpr float ARCHIVES_ROW_START_Y = 142.0f;
+    constexpr float ARCHIVES_ROW_W       = 1016.0f;
+    constexpr float ARCHIVES_ROW_H       = 80.0f;
+    constexpr float ARCHIVES_ROW_STEP_Y  = 92.0f;
+    constexpr float ARCHIVES_DEL_BTN_X   = 1032.0f;
+    constexpr float ARCHIVES_DEL_BTN_W   = 104.0f;
+    constexpr float ARCHIVES_DEL_BTN_H   = 28.0f;
+
+    // 4x2 Endings Trophy Shelf grid inside Archives
+    constexpr float TROPHY_CARD_START_X = 132.0f;
+    constexpr float TROPHY_CARD_START_Y = 172.0f;
+    constexpr float TROPHY_CARD_W       = 242.0f;
+    constexpr float TROPHY_CARD_H       = 208.0f;
+    constexpr float TROPHY_CARD_STEP_X  = 258.0f;
+    constexpr float TROPHY_CARD_STEP_Y  = 224.0f;
+
+    // Unlocked Trophy Detail modal
+    constexpr sf::FloatRect TROPHY_MODAL({250.0f, 88.0f}, {780.0f, 544.0f});
+    constexpr sf::FloatRect TROPHY_MODAL_BANNER({280.0f, 138.0f}, {720.0f, 26.0f});
+    constexpr sf::FloatRect TROPHY_MODAL_PHOTO({475.0f, 212.0f}, {330.0f, 210.0f});
+    constexpr sf::FloatRect BTN_CLOSE_TROPHY_MODAL({515.0f, 568.0f}, {250.0f, 42.0f});
 
     constexpr sf::FloatRect BTN_ARCHIVES_PREV({132.0f, 634.0f}, {180.0f, 42.0f});
     constexpr sf::FloatRect BTN_ARCHIVES_CLEAR({390.0f, 634.0f}, {230.0f, 42.0f});
