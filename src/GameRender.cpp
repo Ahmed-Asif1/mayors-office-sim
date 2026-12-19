@@ -243,9 +243,11 @@ void Game::renderFloatingPopups() {
     const sf::Font& uiBold = assets_.getUiBoldFont();
     for (const FloatingPopup& p : popups_) {
         const float t = clamp(p.age / Constants::POPUP_LIFETIME_SECONDS, 0.0f, 1.0f);
-        const float yPos = round(p.y + (1.0f - t) * 26.0f); // Rises cleanly toward HUD edge
-        const float alphaFrac = (t < 0.7f) ? 1.0f : (1.0f - (t - 0.7f) / 0.3f);
-        const uint8_t alpha = static_cast<uint8_t>(clamp(alphaFrac * 255.0f, 0.0f, 255.0f));
+        const float easeOut = 1.0f - (1.0f - t) * (1.0f - t);
+        const float yPos = round(p.y + (1.0f - easeOut) * 28.0f); // Quick ease-out rise toward HUD edge
+        const float fadeIn  = clamp(t / 0.08f, 0.0f, 1.0f);
+        const float fadeOut = (t < 0.7f) ? 1.0f : (1.0f - (t - 0.7f) / 0.3f);
+        const uint8_t alpha = static_cast<uint8_t>(clamp(fadeIn * fadeOut * 255.0f, 0.0f, 255.0f));
 
         sf::Text txt(uiBold, toSfString(p.text), 14);
         const sf::FloatRect tb = txt.getLocalBounds();
@@ -540,7 +542,7 @@ void Game::renderEventDialogue() {
         }
     }
 
-    // Right dialogue sheet with Editorial Serif typewriter reveal
+    // Right dialogue sheet with Editorial Serif typewriter reveal and clean blockquote layout
     drawPanel(window_, Layout::DIALOGUE_MEMO_SHEET, COLOR_PAPER, sf::Color(92, 74, 52, 255), 1.5f);
     string callHeader = string(monthName(city_.currentMonth))
                       + " · Call " + to_string(city_.eventsCompletedInMonth + 1)
@@ -548,28 +550,34 @@ void Game::renderEventDialogue() {
     if (currentEvent_->requiredFlag && !currentEvent_->requiredFlag->empty()) {
         callHeader += " · Follow-up";
     }
-    drawText(window_, callHeader, uiBold, 13, currentEvent_->isUrgent ? COLOR_RED : COLOR_INK_MUTED, 368.0f, 139.0f);
+    drawText(window_, callHeader, uiBold, 13, currentEvent_->isUrgent ? COLOR_RED : COLOR_INK_MUTED, 370.0f, 139.0f);
     btnDialoguePreview_.draw(window_, uiBold, 11);
 
-    drawRule(window_, 368.0f, 168.0f, 794.0f, 1.5f, sf::Color(158, 140, 112, 255));
+    drawRule(window_, 370.0f, 168.0f, 790.0f, 1.5f, sf::Color(158, 140, 112, 255));
 
-    // Measure full wrapped quote height once so short calls sit balanced instead of leaving bottom void.
-    sf::Text fullProbe(serifFont, wrappedDialogueText_, 22);
-    fullProbe.setLineSpacing(1.35f);
-    const float fullQuoteH = fullProbe.getLocalBounds().size.y;
-    const float quoteY = round(clamp(178.0f + (158.0f - fullQuoteH) * 0.42f, 178.0f, 224.0f));
+    // Consistent top-aligned editorial blockquote with subtle left accent rule (never floats awkwardly)
+    const float quoteX = 386.0f;
+    const float quoteY = 186.0f;
+    sf::Text fullProbe(serifFont, wrappedDialogueText_, 23);
+    fullProbe.setLineSpacing(1.38f);
+    const float accentH = clamp(fullProbe.getLocalBounds().size.y + 10.0f, 36.0f, 142.0f);
+    drawRule(window_, 370.0f, quoteY + 2.0f, 3.0f, accentH,
+             currentEvent_->isUrgent ? COLOR_RED : COLOR_GOLD_EDGE);
 
     const size_t visibleChars = min(wrappedDialogueText_.getSize(), static_cast<size_t>(typewriterChars_));
-    sf::Text quoteText(serifFont, wrappedDialogueText_.substring(0, visibleChars), 22);
+    sf::Text quoteText(serifFont, wrappedDialogueText_.substring(0, visibleChars), 23);
     quoteText.setFillColor(COLOR_INK);
-    quoteText.setLineSpacing(1.35f);
-    quoteText.setPosition({368.0f, quoteY});
+    quoteText.setLineSpacing(1.38f);
+    quoteText.setPosition({quoteX, quoteY});
     window_.draw(quoteText);
 
+    // Tidy memo footer bar separated by a hairline rule
+    drawRule(window_, 370.0f, 342.0f, 790.0f, 1.0f, sf::Color(206, 192, 164, 255));
     const string bottomCue = !isTypewriterFinished()
-        ? "Click or press Space to skip"
+        ? "Click or press Space to finish line"
         : ("Pick an option (1-" + to_string(max<size_t>(1, choiceCards_.size())) + ")");
-    drawText(window_, bottomCue, uiFont, 12, COLOR_INK_MUTED, 368.0f, 350.0f);
+    drawText(window_, bottomCue, uiFont, 12, COLOR_INK_MUTED, 370.0f, 351.0f);
+    drawRightText(window_, "H: Toggle Blind Mode", uiFont, 12, COLOR_INK_MUTED, 1160.0f, 351.0f);
 
     // Suzerain-style choice cards
     for (const ChoiceCard& card : choiceCards_) {
@@ -580,13 +588,15 @@ void Game::renderEventDialogue() {
     if (stampedChoiceIdx_ && *stampedChoiceIdx_ < choiceCards_.size()) {
         const ChoiceCard& stampedCard = choiceCards_[*stampedChoiceIdx_];
         const sf::FloatRect& cardRect = stampedCard.bounds;
+        drawPanel(window_, cardRect, sf::Color::Transparent, COLOR_RED, 2.5f);
         const bool hasPopGate = (stampedCard.choice.minPopularity > 0);
         const bool hasResGate = (stampedCard.choice.minReserves > 0);
         const sf::Texture& stampTex = assets_.getTexture("stamp_signed");
         const sf::Vector2u stSz = stampTex.getSize();
         if (stSz.x > 0 && stSz.y > 0) {
             const float slamT = clamp(stampTimer_ / 0.12f, 0.0f, 1.0f);
-            const float scaleFactor = 1.65f - 0.65f * slamT;
+            const float easeOut = 1.0f - (1.0f - slamT) * (1.0f - slamT) * (1.0f - slamT);
+            const float scaleFactor = 1.60f - 0.60f * easeOut;
             const float targetH = cardRect.size.y * 0.76f;
             const float baseScale = targetH / static_cast<float>(stSz.y);
             const float finalScale = baseScale * scaleFactor;
@@ -595,6 +605,8 @@ void Game::renderEventDialogue() {
             stamp.setOrigin({static_cast<float>(stSz.x) * 0.5f, static_cast<float>(stSz.y) * 0.5f});
             stamp.setScale({finalScale, finalScale});
             stamp.setRotation(sf::degrees(-8.0f));
+            const uint8_t stampAlpha = static_cast<uint8_t>(175 + static_cast<int>(80.0f * easeOut));
+            stamp.setColor(sf::Color(255, 255, 255, stampAlpha));
             // Shift left when right-side requirement badges are present so they never overlap.
             const float stampOffsetX = (hasPopGate && hasResGate) ? 268.0f
                                      : ((hasPopGate || hasResGate) ? 224.0f : 132.0f);

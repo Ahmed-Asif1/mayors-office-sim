@@ -798,8 +798,8 @@ void Game::openNextTelephoneEvent() {
     wrappedDialogueText_ = UIWidgets::toSfString(UIWidgets::wrapText(
         "\"" + currentEvent_->dialogueText + "\"",
         assets_.getSerifFont(),
-        22,
-        Layout::DIALOGUE_MEMO_SHEET.size.x - 52.0f
+        23,
+        Layout::DIALOGUE_MEMO_SHEET.size.x - 84.0f
     ));
     dialogueOpenTimer_      = 0.0f;
     typewriterChars_        = 0.0f;

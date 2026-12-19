@@ -35,7 +35,7 @@ const EndingInfo& endingInfo(EndingType type) {
         "FEDS RAID CITY HALL AT DAWN",
         "Federal marshals sealed the marble doors at 5:30 AM with indictments and seized bank ledgers. "
         "Agents traced kickbacks straight to the Mayor's desk.",
-        "Federal agents lock down City Hall before sunrise.",
+        "Federal agents lock down City Hall.",
         "INDICTED",
         "Push hidden corruption heat past the breaking point."
     };
@@ -44,7 +44,7 @@ const EndingInfo& endingInfo(EndingType type) {
         "MAYOR FLEES ON MIDNIGHT CHARTER",
         "With six figures wired offshore, a private charter lifted off before reporters reached the strip. "
         "City Hall opened Monday to a cleared-out desk.",
-        "A private charter lifts off into the rain after midnight.",
+        "A private charter lifts off after midnight.",
         "ESCAPED",
         "Stash $120k in personal cash and flee before the feds watch the runway."
     };
@@ -53,7 +53,7 @@ const EndingInfo& endingInfo(EndingType type) {
         "POLICE NAB MAYOR ON RUNWAY",
         "Federal agents flagged the Mayor's passport hours before departure. "
         "Cruisers boxed in the sedan beside the boarding stairs, and a judge denied bail.",
-        "Cruisers block the Mayor's sedan beside a waiting plane.",
+        "Cruisers box in the Mayor's sedan.",
         "ARRESTED",
         "Try to flee with $120k after heavy heat puts you on a watchlist."
     };
