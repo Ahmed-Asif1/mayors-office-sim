@@ -335,6 +335,14 @@ void drawRule(sf::RenderTarget& target, float x, float y, float width,
     target.draw(line);
 }
 
+void drawVerticalRule(sf::RenderTarget& target, float x, float y, float height,
+                      float thickness, sf::Color color) {
+    sf::RectangleShape line({thickness, height});
+    line.setPosition({round(x), round(y)});
+    line.setFillColor(color);
+    target.draw(line);
+}
+
 // Draws a solid opaque button using either the paper theme (modals/overlays) or walnut theme (menus/desk).
 void Button::draw(sf::RenderTarget& target, const sf::Font& font, unsigned int charSize) const {
     sf::Color fill;
@@ -397,101 +405,106 @@ void Button::draw(sf::RenderTarget& target, const sf::Font& font, unsigned int c
     target.draw(text);
 }
 
-// Draws one icon + number stat pill inside a ChoiceCard.
-static float drawStatPill(sf::RenderTarget& target, AssetManager& assets,
-                          const string& iconKey, const string& label,
-                          sf::Color pillFill, sf::Color pillBorder, sf::Color textCol,
-                          float x, float y, float height, unsigned int fontSize) {
+// Draws one clean inline icon + colored number cue inside a ChoiceCard (no nested border box).
+static float drawInlineStat(sf::RenderTarget& target, AssetManager& assets,
+                            const string& iconKey, const string& label,
+                            sf::Color textCol, float x, float y, float rowHeight,
+                            unsigned int fontSize, bool muted) {
     const sf::Font& uiBold = assets.getUiBoldFont();
-    const float iconSize = height - 6.0f;
-    const float textW = measureTextWidth(label, uiBold, fontSize);
-    const float pillW = 8.0f + iconSize + 5.0f + textW + 10.0f;
-
-    drawPanel(target, sf::FloatRect({round(x), round(y)}, {round(pillW), height}),
-              pillFill, pillBorder, 1.0f);
-    drawFittedSprite(target, assets.getTexture(iconKey),
-                     sf::FloatRect({round(x + 6.0f), round(y + 3.0f)}, {iconSize, iconSize}), 0.0f);
+    const float iconSize = rowHeight - 2.0f;
+    const sf::Texture& tex = assets.getTexture(iconKey);
+    const sf::Vector2u sz = tex.getSize();
+    if (sz.x > 0 && sz.y > 0) {
+        const float sc = iconSize / static_cast<float>(max(sz.x, sz.y));
+        sf::Sprite spr(tex);
+        spr.setScale({sc, sc});
+        spr.setPosition({round(x), round(y + (rowHeight - static_cast<float>(sz.y) * sc) * 0.5f)});
+        if (muted) {
+            spr.setColor(sf::Color(180, 174, 162, 165));
+        }
+        target.draw(spr);
+    }
 
     sf::Text txt(uiBold, toSfString(label), fontSize);
     txt.setFillColor(textCol);
     const sf::FloatRect tb = txt.getLocalBounds();
     txt.setPosition({
-        round(x + 6.0f + iconSize + 5.0f),
-        round(y + (height - tb.size.y) * 0.5f - tb.position.y)
+        round(x + iconSize + 5.0f),
+        round(y + (rowHeight - tb.size.y) * 0.5f - tb.position.y)
     });
     target.draw(txt);
-    return pillW;
+    return iconSize + 5.0f + tb.size.x + tb.position.x;
 }
 
-// Draws a policy choice card: key number strip, crisp choice text,
-// icon-pill stat badges underneath, and Blind Mode (omits stat row & centers text).
+// Draws a 1950s typed policy memo strip: numbered tab, crisp choice text,
+// clean inline stat cues underneath, and Blind Mode (omits stat row & centers text).
 void ChoiceCard::draw(sf::RenderTarget& target, AssetManager& assets, const CityState& city,
                       bool hideEffects) const {
     const sf::Font& uiFont = assets.getUiFont();
     const sf::Font& uiBold = assets.getUiBoldFont();
 
-    sf::Color paperFill(240, 232, 212, 255);
-    sf::Color borderCol(132, 110, 80, 255);
+    sf::Color paperFill(242, 234, 214, 255);
+    sf::Color borderCol(142, 122, 92, 255);
     sf::Color titleInk = COLOR_INK;
-    sf::Color marginFill(222, 210, 184, 255);
+    sf::Color marginFill(226, 214, 188, 255);
 
     if (!enabled) {
-        paperFill  = sf::Color(216, 209, 194, 255);
-        borderCol  = sf::Color(152, 142, 126, 255);
-        titleInk   = sf::Color(118, 110, 98, 255);
-        marginFill = sf::Color(202, 194, 178, 255);
+        paperFill  = sf::Color(218, 211, 196, 255);
+        borderCol  = sf::Color(156, 146, 130, 255);
+        titleInk   = sf::Color(122, 114, 102, 255);
+        marginFill = sf::Color(204, 196, 180, 255);
     } else if (hovered) {
-        paperFill  = sf::Color(250, 245, 228, 255);
+        paperFill  = sf::Color(251, 246, 230, 255);
         borderCol  = COLOR_RED;
         titleInk   = sf::Color(14, 10, 8, 255);
         marginFill = COLOR_RED;
     }
 
-    drawPanel(target, bounds, paperFill, borderCol, hovered && enabled ? 2.0f : 1.5f);
+    drawPanel(target, bounds, paperFill, borderCol, hovered && enabled ? 2.0f : 1.0f);
 
-    // Left key-number strip (1, 2, 3, 4)
-    const float indexColW = 48.0f;
+    // Left key-number tab (1, 2, 3, 4)
+    const float indexColW = 46.0f;
     sf::RectangleShape indexBox({indexColW, bounds.size.y - 2.0f});
     indexBox.setPosition({bounds.position.x + 1.0f, bounds.position.y + 1.0f});
     indexBox.setFillColor(marginFill);
     target.draw(indexBox);
-    drawRule(target, bounds.position.x + indexColW, bounds.position.y + 1.0f, 1.0f, bounds.size.y - 2.0f, borderCol);
+    drawVerticalRule(target, bounds.position.x + indexColW, bounds.position.y + 1.0f,
+                     bounds.size.y - 2.0f, 1.0f, borderCol);
 
     sf::Text numTxt(uiBold, to_string(optionNumber), 19);
     numTxt.setFillColor(hovered && enabled ? sf::Color(250, 244, 230)
-                        : (enabled ? sf::Color(52, 42, 32) : sf::Color(128, 120, 108)));
+                        : (enabled ? sf::Color(52, 42, 32) : sf::Color(132, 124, 112)));
     centerTextInRect(numTxt, sf::FloatRect(bounds.position, {indexColW, bounds.size.y}));
     target.draw(numTxt);
 
-    // Build concise requirement label if this option is gated or unaffordable (prefix "Needs " once)
+    // Build concise requirement label if this option is gated or unaffordable
     vector<string> reqParts;
-    if (choice.minPopularity > 0) reqParts.push_back(to_string(choice.minPopularity) + "%");
-    if (choice.minReserves > 0)   reqParts.push_back(formatShortK(choice.minReserves / 1000));
+    if (choice.minPopularity > 0) reqParts.push_back(to_string(choice.minPopularity) + "% Approval");
+    if (choice.minReserves > 0)   reqParts.push_back(formatShortK(choice.minReserves / 1000) + " Treasury");
 
     vector<string> gates;
     if (!reqParts.empty()) {
         string req = "Needs " + reqParts[0];
         for (size_t i = 1; i < reqParts.size(); ++i) {
-            req += " · " + reqParts[i];
+            req += ", " + reqParts[i];
         }
         gates.push_back(move(req));
     }
     if (city.cityReserves + choice.deltaReserves <= 0 && choice.deltaReserves < 0) {
-        gates.push_back("Low Treasury");
+        gates.push_back("Too costly");
     }
 
     string gateLabel;
     for (size_t i = 0; i < gates.size(); ++i) {
-        if (i > 0) gateLabel += " · ";
+        if (i > 0) gateLabel += "  |  ";
         gateLabel += gates[i];
     }
 
     const bool compact = (bounds.size.y <= 72.0f);
     const float textStartX = bounds.position.x + indexColW + 18.0f;
     const float rightPad   = 18.0f;
-    const float gateBlockW = gateLabel.empty() ? 0.0f : (measureTextWidth(gateLabel, uiBold, 13) + (enabled ? 24.0f : 42.0f));
+    const float gateBlockW = gateLabel.empty() ? 0.0f : (measureTextWidth(gateLabel, uiBold, 12) + (enabled ? 24.0f : 44.0f));
 
-    // Graceful Blind Mode: omit stat row completely and vertically center choice text!
     if (hideEffects) {
         const float availW = bounds.size.x - indexColW - 36.0f - gateBlockW;
         sf::Text titleTxt(uiBold, toSfString(choice.choiceText), compact ? 16 : 18);
@@ -506,62 +519,49 @@ void ChoiceCard::draw(sf::RenderTarget& target, AssetManager& assets, const City
     } else {
         const float maxTitleW = bounds.size.x - indexColW - 36.0f - gateBlockW;
         drawText(target, choice.choiceText, uiBold, compact ? 16 : 18, titleInk,
-                 textStartX, bounds.position.y + (compact ? 8.0f : 12.0f), maxTitleW);
+                 textStartX, bounds.position.y + (compact ? 9.0f : 13.0f), maxTitleW);
 
-        // Compact icon + number stat pills underneath
-        const float pillH = compact ? 22.0f : 24.0f;
-        const float pillY = bounds.position.y + (compact ? 38.0f : 48.0f);
-        const unsigned int pillFont = compact ? 12 : 13;
+        // Clean inline icon + colored value row (zero nested pill boxes)
+        const float statH    = compact ? 20.0f : 22.0f;
+        const float statY    = bounds.position.y + (compact ? 38.0f : 48.0f);
+        const unsigned int statFont = compact ? 13 : 14;
+        const float statGap  = 20.0f;
         float curX = textStartX;
-        bool anyPill = false;
+        bool anyStat = false;
 
-        const sf::Color goodBg(222, 238, 224, 255);
-        const sf::Color goodBd(138, 184, 146, 255);
-        const sf::Color badBg (244, 224, 220, 255);
-        const sf::Color badBd (196, 134, 126, 255);
-        const sf::Color goldBg(246, 236, 206, 255);
-        const sf::Color goldBd(192, 158, 92, 255);
-        const sf::Color goldInk(126, 82, 16, 255);
-        const sf::Color muteBg(210, 204, 192, 255);
-        const sf::Color muteBd(164, 156, 144, 255);
-        const sf::Color muteInk(116, 108, 98, 255);
+        const sf::Color goldInk(134, 84, 14, 255);
+        const sf::Color muteInk(122, 114, 102, 255);
 
         if (choice.deltaPopularity != 0) {
-            anyPill = true;
+            anyStat = true;
             const bool pos = (choice.deltaPopularity > 0);
             const string lbl = (pos ? "+" : "") + to_string(choice.deltaPopularity) + "%";
-            curX += drawStatPill(target, assets, "icon_approval", lbl,
-                                 enabled ? (pos ? goodBg : badBg) : muteBg,
-                                 enabled ? (pos ? goodBd : badBd) : muteBd,
-                                 enabled ? (pos ? COLOR_GREEN : COLOR_RED) : muteInk,
-                                 curX, pillY, pillH, pillFont) + 8.0f;
+            curX += drawInlineStat(target, assets, "icon_approval", lbl,
+                                   enabled ? (pos ? COLOR_GREEN : COLOR_RED) : muteInk,
+                                   curX, statY, statH, statFont, !enabled) + statGap;
         }
         if (choice.deltaReserves != 0) {
-            anyPill = true;
+            anyStat = true;
             const bool pos = (choice.deltaReserves > 0);
             const string lbl = formatShortCurrencyDelta(choice.deltaReserves);
-            curX += drawStatPill(target, assets, "icon_treasury", lbl,
-                                 enabled ? (pos ? goodBg : badBg) : muteBg,
-                                 enabled ? (pos ? goodBd : badBd) : muteBd,
-                                 enabled ? (pos ? COLOR_GREEN : COLOR_RED) : muteInk,
-                                 curX, pillY, pillH, pillFont) + 8.0f;
+            curX += drawInlineStat(target, assets, "icon_treasury", lbl,
+                                   enabled ? (pos ? COLOR_GREEN : COLOR_RED) : muteInk,
+                                   curX, statY, statH, statFont, !enabled) + statGap;
         }
         if (choice.deltaPersonal != 0) {
-            anyPill = true;
+            anyStat = true;
             const bool pos = (choice.deltaPersonal > 0);
             const string lbl = formatShortCurrencyDelta(choice.deltaPersonal);
-            curX += drawStatPill(target, assets, "icon_personal", lbl,
-                                 enabled ? (pos ? goldBg : badBg) : muteBg,
-                                 enabled ? (pos ? goldBd : badBd) : muteBd,
-                                 enabled ? (pos ? goldInk : COLOR_RED) : muteInk,
-                                 curX, pillY, pillH, pillFont) + 8.0f;
+            curX += drawInlineStat(target, assets, "icon_personal", lbl,
+                                   enabled ? (pos ? goldInk : COLOR_RED) : muteInk,
+                                   curX, statY, statH, statFont, !enabled) + statGap;
         }
-        if (!anyPill) {
-            drawText(target, "No immediate stat change", uiFont, 13, COLOR_INK_MUTED, curX, pillY + 3.0f);
+        if (!anyStat) {
+            drawText(target, "No immediate stat change", uiFont, 13, COLOR_INK_MUTED, curX, statY + 2.0f);
         }
     }
 
-    // Requirement / Lock badge cleanly aligned on the right
+    // Requirement / Lock stamp cleanly aligned on the right
     if (!gateLabel.empty()) {
         const float badgeH = 26.0f;
         const float badgeY = round(bounds.position.y + (bounds.size.y - badgeH) * 0.5f);
@@ -571,8 +571,8 @@ void ChoiceCard::draw(sf::RenderTarget& target, AssetManager& assets, const City
         const float badgeX = round(bounds.position.x + bounds.size.x - rightPad - badgeW);
 
         drawPanel(target, sf::FloatRect({badgeX, badgeY}, {badgeW, badgeH}),
-                  enabled ? sf::Color(228, 220, 200, 255) : sf::Color(238, 218, 214, 255),
-                  enabled ? sf::Color(164, 148, 120, 255) : sf::Color(186, 108, 102, 255), 1.0f);
+                  enabled ? sf::Color(232, 224, 204, 255) : sf::Color(240, 220, 216, 255),
+                  enabled ? sf::Color(168, 152, 122, 255) : sf::Color(186, 108, 102, 255), 1.0f);
 
         if (!enabled) {
             drawFittedSprite(target, assets.getTexture("icon_lock"),
@@ -589,9 +589,9 @@ void ChoiceCard::draw(sf::RenderTarget& target, AssetManager& assets, const City
     }
 }
 
-// Draws a filled horizontal bar (green >= 55%, amber 30-54%, red < 30%).
+// Draws a filled horizontal bar (green >= 55%, amber 30-54%, red < 30%) with optional goal tick.
 void StatBar::draw(sf::RenderTarget& target, const sf::Font& font) const {
-    drawPanel(target, bounds, sf::Color(20, 16, 13, 255), sf::Color(126, 104, 68, 255), 1.0f);
+    drawPanel(target, bounds, sf::Color(18, 14, 11, 255), sf::Color(116, 94, 60, 255), 1.0f);
 
     const float ratio = (max > 0.0f) ? clamp(value / max, 0.0f, 1.0f) : 0.0f;
     sf::Color barColor(56, 154, 78, 255);
@@ -605,6 +605,14 @@ void StatBar::draw(sf::RenderTarget& target, const sf::Font& font) const {
         target.draw(fill);
     }
 
+    // Subtle brass tick showing a target threshold (e.g. 55% re-election line)
+    if (targetMark > 0.0f && max > 0.0f) {
+        const float markRatio = clamp(targetMark / max, 0.0f, 1.0f);
+        const float markX = round(bounds.position.x + 2.0f + (bounds.size.x - 4.0f) * markRatio);
+        drawVerticalRule(target, markX, bounds.position.y - 2.0f, bounds.size.y + 4.0f,
+                         2.0f, COLOR_GOLD_TEXT);
+    }
+
     if (!label.empty()) {
         sf::Text txt(font, label + ": " + to_string(static_cast<int>(round(value))) + "%", 13);
         txt.setFillColor(sf::Color(246, 240, 226, 255));
@@ -613,58 +621,66 @@ void StatBar::draw(sf::RenderTarget& target, const sf::Font& font) const {
     }
 }
 
-// Draws a clickable desk item (phone or newspaper): shadow, sprite, solid label plate, and alert badge.
+// Draws a clickable desk prop (phone, orders folder, or newspaper): grounded contact shadow,
+// smooth hover lift, crisp walnut-and-brass nameplate, and optional floating alert tag.
 void Hotspot::draw(sf::RenderTarget& target, AssetManager& assets, float pulseSeconds) const {
     const sf::Font& uiBold = assets.getUiBoldFont();
 
-    // Contact shadow under the object
+    // Grounded contact shadow on the mahogany desk
     sf::CircleShape shadow(bounds.size.x * 0.44f, 32);
-    shadow.setScale({1.0f, 0.22f});
-    shadow.setFillColor(hovered ? sf::Color(235, 192, 92, 64) : sf::Color(8, 4, 2, 120));
-    shadow.setPosition({bounds.position.x + bounds.size.x * 0.06f, bounds.position.y + bounds.size.y - 25.0f});
+    shadow.setScale({1.0f, 0.20f});
+    shadow.setFillColor(hovered ? sf::Color(235, 192, 92, 74) : sf::Color(8, 4, 2, 132));
+    shadow.setPosition({bounds.position.x + bounds.size.x * 0.06f, bounds.position.y + bounds.size.y - 20.0f});
     target.draw(shadow);
 
-    // Desk sprite (scales slightly up on hover, shakes periodically when ringing)
+    // Desk sprite (gentle lift & scale on hover, periodic ring shake for active phone)
     const sf::Texture& tex = assets.getTexture(spriteKey);
     sf::Sprite sprite(tex);
     const sf::Vector2u texSize = tex.getSize();
     if (texSize.x > 0 && texSize.y > 0) {
         const float baseScale = min(bounds.size.x / static_cast<float>(texSize.x),
                                     bounds.size.y / static_cast<float>(texSize.y));
-        const float scale = baseScale * (hovered ? 1.05f : 1.0f);
+        const float scale = baseScale * (hovered ? 1.045f : 1.0f);
         sprite.setScale({scale, scale});
 
         float shakeX = 0.0f;
         const bool isPhone = (spriteKey == "phone_ringing" || spriteKey == "phone_idle");
         if (glowing && isPhone && fmod(pulseSeconds, 2.4f) < 0.36f) {
-            shakeX = sin(pulseSeconds * 30.0f) * 1.4f;
+            shakeX = sin(pulseSeconds * 30.0f) * 1.5f;
         }
+        const float hoverLiftY = hovered ? -4.0f : 0.0f;
+        const float drawW = static_cast<float>(texSize.x) * scale;
+        const float drawH = static_cast<float>(texSize.y) * scale;
 
+        // Anchor each prop near the bottom of its footprint so shorter objects (like the newspaper)
+        // rest directly on their contact shadow instead of floating in mid-air.
         sprite.setPosition({
-            round(bounds.position.x + (bounds.size.x - static_cast<float>(texSize.x) * scale) * 0.5f + shakeX),
-            round(bounds.position.y + (bounds.size.y - static_cast<float>(texSize.y) * scale) * 0.5f)
+            round(bounds.position.x + (bounds.size.x - drawW) * 0.5f + shakeX),
+            round(bounds.position.y + bounds.size.y - drawH - 8.0f + hoverLiftY)
         });
     }
     target.draw(sprite);
 
-    // Solid label plate below the object
-    const sf::FloatRect plateRect({bounds.position.x - 8.0f, bounds.position.y + bounds.size.y + 4.0f},
-                                  {bounds.size.x + 16.0f, 28.0f});
+    // Sleek walnut-and-brass nameplate directly under the prop
+    const sf::FloatRect plateRect({bounds.position.x - 4.0f, bounds.position.y + bounds.size.y + 4.0f},
+                                  {bounds.size.x + 8.0f, 28.0f});
     drawPanel(target, plateRect,
-              hovered ? sf::Color(54, 40, 30, 255) : COLOR_WOOD_DARK,
-              (glowing || hovered) ? sf::Color(228, 188, 96, 255) : COLOR_BRONZE, 1.5f);
+              hovered ? sf::Color(54, 40, 28, 255) : sf::Color(24, 18, 14, 245),
+              (glowing || hovered) ? sf::Color(228, 188, 96, 255) : COLOR_BRONZE,
+              hovered ? 1.8f : 1.2f);
 
     sf::Text capText(uiBold, toSfString(caption), 13);
     capText.setFillColor((glowing || hovered) ? COLOR_GOLD_TEXT : COLOR_LIGHT_TEXT);
+    fitTextToWidth(capText, plateRect.size.x - 14.0f, 10);
     centerTextInRect(capText, plateRect);
     target.draw(capText);
 
-    // Floating alert badge above the object (e.g. "2 Calls" or "URGENT" or "Breaking")
+    // Floating alert tag above the prop (e.g. "2 Calls", "URGENT", "Ready", "Breaking!")
     if (showBadge && !badgeText.empty()) {
         const float bobY = sin(pulseSeconds * (urgentBadge ? 3.8f : 2.2f)) * (urgentBadge ? 2.0f : 1.2f);
-        const float badgeW = max(108.0f, measureTextWidth(badgeText, uiBold, 12) + 24.0f);
+        const float badgeW = max(98.0f, measureTextWidth(badgeText, uiBold, 12) + 22.0f);
         const sf::FloatRect badgeRect(
-            {round(bounds.position.x + (bounds.size.x - badgeW) * 0.5f), round(bounds.position.y - 22.0f + bobY)},
+            {round(bounds.position.x + (bounds.size.x - badgeW) * 0.5f), round(bounds.position.y - 24.0f + bobY)},
             {badgeW, 24.0f}
         );
         drawPanel(target, badgeRect,

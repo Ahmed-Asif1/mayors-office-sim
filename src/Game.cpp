@@ -9,7 +9,7 @@
 
 using namespace std;
 
-// Sets up the window, initializes the database, preloads fonts/textures, and creates all buttons.
+// Sets up the window, database, textures, buttons, and menu music.
 Game::Game()
     : db_(Constants::DB_PATH) {
 
@@ -19,42 +19,48 @@ Game::Game()
         statusBanner_ = "Database setup failed (check console log).";
     }
 
-    // Preload dual fonts and key textures so the first frame never stutters.
-    assets_.getUiFont();
-    assets_.getUiBoldFont();
-    assets_.getSerifFont();
-    assets_.getSerifBoldFont();
-    assets_.getSerifItalicFont();
-    assets_.getTexture("office_bg");
-    assets_.getTexture("office_bg_crisis");
-    assets_.getTexture("phone_idle");
-    assets_.getTexture("phone_ringing");
-    assets_.getTexture("newspaper_idle");
-    assets_.getTexture("newspaper_breaking");
-    assets_.getTexture("mayor");
-    assets_.getTexture("icon_approval");
-    assets_.getTexture("icon_treasury");
-    assets_.getTexture("icon_personal");
-    assets_.getTexture("icon_heat");
-    assets_.getTexture("icon_lock");
-    assets_.getTexture("stamp_signed");
-    assets_.getTexture("trophy_gold");
-    assets_.getTexture("trophy_locked");
-
+    preloadAssets();
     applyWindowIcon();
 
     if (assets_.hasAnyFallback() && statusBanner_.empty()) {
         statusBanner_ = "Note: One or more fallback assets active (check stderr log).";
     }
 
+    refreshSlotSummaries();
+    unlockedEndingsCache_ = db_.getUnlockedEndings();
+    initButtonsAndBounds();
+
+    audio_.playMusic("menu_theme.ogg");
+}
+
+// Loads fonts and common sprites up front so the first frame never stutters.
+void Game::preloadAssets() {
+    assets_.getUiFont();
+    assets_.getUiBoldFont();
+    assets_.getSerifFont();
+    assets_.getSerifBoldFont();
+    assets_.getSerifItalicFont();
+
+    static constexpr const char* PRELOAD_KEYS[] = {
+        "office_bg", "office_bg_crisis", "phone_idle", "phone_ringing",
+        "desk_tax_plate", "desk_folder_closed", "desk_folder_ready",
+        "newspaper_idle", "newspaper_breaking", "mayor",
+        "icon_approval", "icon_treasury", "icon_personal", "icon_heat", "icon_lock",
+        "icon_rally", "icon_deal", "stamp_signed", "trophy_gold", "trophy_locked"
+    };
+    for (const char* key : PRELOAD_KEYS) {
+        assets_.getTexture(key);
+    }
+}
+
+// Creates every screen's clickable buttons, hotspots, and card grids using Layout.hpp rectangles.
+void Game::initButtonsAndBounds() {
     for (size_t i = 0; i < 3; ++i) {
         slotCardBounds_[i] = sf::FloatRect(
             {Layout::SLOT_CARD_START_X + static_cast<float>(i) * Layout::SLOT_CARD_STEP_X, Layout::SLOT_CARD_Y},
             {Layout::SLOT_CARD_W, Layout::SLOT_CARD_H}
         );
     }
-    refreshSlotSummaries();
-    unlockedEndingsCache_ = db_.getUnlockedEndings();
 
     for (size_t i = 0; i < 8; ++i) {
         const float col = static_cast<float>(i % 4);
@@ -69,34 +75,32 @@ Game::Game()
     btnNewTerm_         = UIWidgets::Button(Layout::BTN_PLAY_EMPTY, "Play");
     btnContinue_        = UIWidgets::Button(Layout::BTN_CONTINUE, "Resume", slotSummaries_[0].occupied);
     btnHowToPlay_       = UIWidgets::Button(Layout::BTN_HOW_TO_PLAY, "How to Play");
-    btnTogglePreview_   = UIWidgets::Button(Layout::BTN_TOGGLE_PREVIEW, "Blind Mode: Off");
+    btnTogglePreview_   = UIWidgets::Button(Layout::BTN_TOGGLE_PREVIEW, "Blind: Off");
     btnArchives_        = UIWidgets::Button(Layout::BTN_ARCHIVES, "Archives");
     btnExit_            = UIWidgets::Button(Layout::BTN_EXIT, "Quit");
-    btnDialoguePreview_ = UIWidgets::Button(Layout::BTN_DIALOGUE_PREVIEW, "Blind Mode: Off", true, false, true);
+    btnDialoguePreview_ = UIWidgets::Button(Layout::BTN_DIALOGUE_PREVIEW, "Blind Mode (H): Off", true, false, true);
 
     phoneHotspot_ = UIWidgets::Hotspot(
         sf::FloatRect({Constants::PHONE_HOTSPOT_X, Constants::PHONE_HOTSPOT_Y},
                       {Constants::PHONE_HOTSPOT_W, Constants::PHONE_HOTSPOT_H}),
-        "phone_idle", "Telephone"
+        "phone_idle", "Phone (P)"
+    );
+    ordersHotspot_ = UIWidgets::Hotspot(
+        sf::FloatRect({Constants::ORDERS_HOTSPOT_X, Constants::ORDERS_HOTSPOT_Y},
+                      {Constants::ORDERS_HOTSPOT_W, Constants::ORDERS_HOTSPOT_H}),
+        "desk_folder_ready", "Orders (O)"
     );
     newsHotspot_ = UIWidgets::Hotspot(
         sf::FloatRect({Constants::NEWS_HOTSPOT_X, Constants::NEWS_HOTSPOT_Y},
                       {Constants::NEWS_HOTSPOT_W, Constants::NEWS_HOTSPOT_H}),
-        "newspaper_idle", "Newspaper"
+        "newspaper_idle", "Newspaper (N)"
     );
 
-    btnDeskRally_ = UIWidgets::Button(
-        Layout::BTN_DESK_RALLY,
-        "Public Rally (-$" + to_string(Constants::RALLY_COST / 1000)
-        + "k · +" + to_string(Constants::RALLY_POPULARITY_GAIN) + "%)",
-        true, false, true
-    );
-    btnDeskDeal_ = UIWidgets::Button(
-        Layout::BTN_DESK_DEAL,
-        "Backroom Deal (+$" + to_string(Constants::DEAL_PERSONAL_GAIN / 1000)
-        + "k · " + to_string(Constants::DEAL_POPULARITY_PENALTY) + "%)",
-        true, true, true
-    );
+    btnOrdersRally_ = UIWidgets::Button(Layout::BTN_ORDERS_RALLY, "Hold Public Rally", true, false, true);
+    btnOrdersDeal_  = UIWidgets::Button(Layout::BTN_ORDERS_DEAL,  "Cut Backroom Deal", true, true,  true);
+    btnOrdersBond_  = UIWidgets::Button(Layout::BTN_ORDERS_BOND,  "Issue Emergency Bond", false, true, true);
+    btnOrdersFlee_  = UIWidgets::Button(Layout::BTN_ORDERS_FLEE,  "Board Midnight Charter", false, true, true);
+    btnCloseOrders_ = UIWidgets::Button(Layout::BTN_CLOSE_ORDERS, "Close Folder (Esc)", true, false, true);
 
     btnAdvanceMonth_   = UIWidgets::Button(Layout::BTN_ADVANCE_MONTH, "Answer Calls First", false);
     btnFlee_           = UIWidgets::Button(Layout::BTN_FLEE, "Flee Country", false, true);
@@ -106,18 +110,12 @@ Game::Game()
         false, true
     );
     btnHubHelp_        = UIWidgets::Button(Layout::BTN_HUB_HELP, "?");
+    btnHubMute_        = UIWidgets::Button(Layout::BTN_HUB_MUTE, "Mute");
     btnHubMenu_        = UIWidgets::Button(Layout::BTN_HUB_MENU, "Menu");
     btnCloseStatement_ = UIWidgets::Button(Layout::BTN_CLOSE_STATEMENT, "Continue", true, false, true);
     btnCloseStatement_.isReadyAction = true;
     btnCloseTutorial_  = UIWidgets::Button(Layout::BTN_CLOSE_TUTORIAL, "Play", true, false, true);
     btnCloseTutorial_.isReadyAction = true;
-
-    for (size_t i = 0; i < Constants::NUM_TAX_RATES; ++i) {
-        taxNotchBounds_[i] = sf::FloatRect(
-            {Layout::TAX_NOTCH_START_X + static_cast<float>(i) * Layout::TAX_NOTCH_STEP_X, Layout::TAX_NOTCH_Y},
-            {Layout::TAX_NOTCH_W, Layout::TAX_NOTCH_H}
-        );
-    }
 
     btnNewsPrev_       = UIWidgets::Button(Layout::BTN_NEWS_PREV, "< Newer", true, false, true);
     btnCloseNewspaper_ = UIWidgets::Button(Layout::BTN_NEWS_CLOSE, "Close Paper (Esc)", true, false, true);
@@ -135,8 +133,6 @@ Game::Game()
     btnArchivesClear_  = UIWidgets::Button(Layout::BTN_ARCHIVES_CLEAR, "Clear All History", true, true, true);
     btnArchivesBack_   = UIWidgets::Button(Layout::BTN_ARCHIVES_BACK, "Back to Menu", true, false, true);
     btnArchivesNext_   = UIWidgets::Button(Layout::BTN_ARCHIVES_NEXT, "Older >", true, false, true);
-
-    audio_.playMusic("menu_theme.ogg");
 }
 
 // Loads the 3 save previews shown on the Main Menu.
@@ -163,40 +159,34 @@ void Game::syncDisplayStatsImmediate() {
     displayApproval_ = static_cast<float>(city_.popularity);
     displayTreasury_ = static_cast<float>(city_.cityReserves);
     displayPersonal_ = static_cast<float>(city_.personalBalance);
+    displayTaxNotch_ = static_cast<float>(city_.taxRateIndex);
     popups_.clear();
 }
 
-// Spawns rising color-coded stat delta badges underneath the corresponding HUD boxes.
+// Spawns rising color-coded stat delta badges underneath the matching HUD boxes.
 void Game::spawnStatPopups(int deltaPop, int deltaReserves, int deltaPersonal) {
-    if (deltaPop != 0) {
-        const bool pos = (deltaPop > 0);
+    auto addPopup = [&](const string& text, const char* iconKey, sf::FloatRect hudBox, sf::Color color) {
         FloatingPopup p;
-        p.text = (pos ? "+" : "") + to_string(deltaPop) + "%";
-        p.iconKey = "icon_approval";
-        p.x = Layout::HUD_APPROVAL_BOX.position.x + Layout::HUD_APPROVAL_BOX.size.x * 0.5f;
-        p.y = 82.0f;
-        p.color = pos ? UIWidgets::COLOR_HUD_GREEN : UIWidgets::COLOR_HUD_RED;
+        p.text    = text;
+        p.iconKey = iconKey;
+        p.x       = hudBox.position.x + hudBox.size.x * 0.5f;
+        p.y       = 82.0f;
+        p.color   = color;
         popups_.push_back(move(p));
+    };
+
+    if (deltaPop != 0) {
+        const string label = (deltaPop > 0 ? "+" : "") + to_string(deltaPop) + "%";
+        addPopup(label, "icon_approval", Layout::HUD_APPROVAL_BOX,
+                 deltaPop > 0 ? UIWidgets::COLOR_HUD_GREEN : UIWidgets::COLOR_HUD_RED);
     }
     if (deltaReserves != 0) {
-        const bool pos = (deltaReserves > 0);
-        FloatingPopup p;
-        p.text = UIWidgets::formatShortCurrencyDelta(deltaReserves);
-        p.iconKey = "icon_treasury";
-        p.x = Layout::HUD_TREASURY_BOX.position.x + Layout::HUD_TREASURY_BOX.size.x * 0.5f;
-        p.y = 82.0f;
-        p.color = pos ? UIWidgets::COLOR_HUD_GREEN : UIWidgets::COLOR_HUD_RED;
-        popups_.push_back(move(p));
+        addPopup(UIWidgets::formatShortCurrencyDelta(deltaReserves), "icon_treasury", Layout::HUD_TREASURY_BOX,
+                 deltaReserves > 0 ? UIWidgets::COLOR_HUD_GREEN : UIWidgets::COLOR_HUD_RED);
     }
     if (deltaPersonal != 0) {
-        const bool pos = (deltaPersonal > 0);
-        FloatingPopup p;
-        p.text = UIWidgets::formatShortCurrencyDelta(deltaPersonal);
-        p.iconKey = "icon_personal";
-        p.x = Layout::HUD_PERSONAL_BOX.position.x + Layout::HUD_PERSONAL_BOX.size.x * 0.5f;
-        p.y = 82.0f;
-        p.color = pos ? UIWidgets::COLOR_HUD_AMBER : UIWidgets::COLOR_HUD_RED;
-        popups_.push_back(move(p));
+        addPopup(UIWidgets::formatShortCurrencyDelta(deltaPersonal), "icon_personal", Layout::HUD_PERSONAL_BOX,
+                 deltaPersonal > 0 ? UIWidgets::COLOR_HUD_AMBER : UIWidgets::COLOR_HUD_RED);
     }
 }
 
@@ -228,6 +218,9 @@ void Game::createWindow(bool fullscreen) {
     window_.setFramerateLimit(Constants::FRAME_RATE);
     const sf::Vector2u actualSize = window_.getSize();
     applyLetterboxView(actualSize.x, actualSize.y);
+    // Paint dark walnut immediately so Windows never flashes a white frame before assets load.
+    window_.clear(sf::Color(14, 12, 10));
+    window_.display();
 }
 
 // Uses the City Hall seal as the taskbar/titlebar icon when the PNG is available.
@@ -300,20 +293,19 @@ void Game::update(float dt) {
     elapsedSeconds_ = animClock_.getElapsedTime().asSeconds();
     audio_.update(dt);
 
-    // Smooth HUD bar & rolling number interpolation (~0.35s response)
-    const float lerpStep = min(1.0f, dt * 9.5f);
-    displayApproval_ += (static_cast<float>(city_.popularity)      - displayApproval_) * lerpStep;
-    displayTreasury_ += (static_cast<float>(city_.cityReserves)    - displayTreasury_) * lerpStep;
-    displayPersonal_ += (static_cast<float>(city_.personalBalance) - displayPersonal_) * lerpStep;
-    if (fabs(displayApproval_ - static_cast<float>(city_.popularity)) < 0.05f) {
-        displayApproval_ = static_cast<float>(city_.popularity);
-    }
-    if (fabs(displayTreasury_ - static_cast<float>(city_.cityReserves)) < 1.0f) {
-        displayTreasury_ = static_cast<float>(city_.cityReserves);
-    }
-    if (fabs(displayPersonal_ - static_cast<float>(city_.personalBalance)) < 1.0f) {
-        displayPersonal_ = static_cast<float>(city_.personalBalance);
-    }
+    // Gently glide the displayed HUD numbers toward the real stats each frame (~0.35s settle).
+    const float blend = min(1.0f, dt * 9.5f);
+    auto smoothTowards = [blend](float& shown, int realValue, float snapEpsilon) {
+        const float target = static_cast<float>(realValue);
+        shown += (target - shown) * blend;
+        if (fabs(shown - target) < snapEpsilon) {
+            shown = target;
+        }
+    };
+    smoothTowards(displayApproval_, city_.popularity,      0.05f);
+    smoothTowards(displayTreasury_, city_.cityReserves,    1.0f);
+    smoothTowards(displayPersonal_, city_.personalBalance, 1.0f);
+    smoothTowards(displayTaxNotch_, city_.taxRateIndex,    0.01f);
 
     // Advance floating HUD delta popups
     for (FloatingPopup& p : popups_) {
@@ -393,7 +385,7 @@ void Game::updateMainMenu() {
         btnNewTerm_.label = "Play";
     }
 
-    btnTogglePreview_.label = hideChoiceEffects_ ? "Blind Mode: On" : "Blind Mode: Off";
+    btnTogglePreview_.label = hideChoiceEffects_ ? "Blind: On" : "Blind: Off";
 
     if (showTutorial_) {
         btnNewTerm_.hovered = btnContinue_.hovered = btnHowToPlay_.hovered = false;
@@ -411,23 +403,37 @@ void Game::updateMainMenu() {
     btnExit_.updateHover(mouseWorldPos_);
 }
 
-// Updates desk sprites, badges, rare desk action buttons, and conditional bottom bar buttons.
+// Updates desk props, badges, Executive Orders dossier buttons, and bottom bar buttons.
 void Game::updateOfficeHub() {
-    if (showTutorial_ || statementModal_) {
+    btnHubMute_.label    = audio_.isMuted() ? "Muted" : "Mute";
+    btnHubMute_.isDanger = audio_.isMuted();
+
+    if (showTutorial_ || statementModal_ || showOrdersModal_) {
         phoneHotspot_.hovered    = false;
+        ordersHotspot_.hovered   = false;
         newsHotspot_.hovered     = false;
-        btnDeskRally_.hovered    = false;
-        btnDeskDeal_.hovered     = false;
         btnAdvanceMonth_.hovered = false;
         btnFlee_.hovered         = false;
         btnBond_.hovered         = false;
         btnHubHelp_.hovered      = false;
+        btnHubMute_.hovered      = false;
         btnHubMenu_.hovered      = false;
         if (showTutorial_) {
-            btnCloseTutorial_.label = (city_.currentMonth == 1 && city_.eventsCompletedInMonth == 0) ? "Play" : "Got It";
+            btnCloseTutorial_.label = (city_.currentMonth == 1 && city_.eventsCompletedInMonth == 0) ? "Start Term" : "Got It";
             btnCloseTutorial_.updateHover(mouseWorldPos_);
-        } else {
+        } else if (statementModal_) {
             btnCloseStatement_.updateHover(mouseWorldPos_);
+        } else {
+            btnOrdersRally_.enabled = city_.canPerformPublicRally();
+            btnOrdersDeal_.enabled  = city_.canPerformBackroomDeal();
+            btnOrdersBond_.enabled  = city_.canIssueEmergencyBond();
+            btnOrdersFlee_.enabled  = city_.canFlee();
+
+            btnOrdersRally_.updateHover(mouseWorldPos_);
+            btnOrdersDeal_.updateHover(mouseWorldPos_);
+            btnOrdersBond_.updateHover(mouseWorldPos_);
+            btnOrdersFlee_.updateHover(mouseWorldPos_);
+            btnCloseOrders_.updateHover(mouseWorldPos_);
         }
         return;
     }
@@ -447,8 +453,28 @@ void Game::updateOfficeHub() {
     } else {
         phoneHotspot_.badgeText.clear();
     }
-    phoneHotspot_.caption = hasCallsLeft ? "Answer Phone (P)" : "Calls Done";
+    phoneHotspot_.caption = hasCallsLeft ? "Answer Phone (P)" : "Phone Quiet";
     phoneHotspot_.hovered = hasCallsLeft && phoneHotspot_.contains(mouseWorldPos_);
+
+    const bool hasEmergencyOrder = city_.canIssueEmergencyBond() || city_.canFlee();
+    const bool ordersReady       = city_.canUseDeskAction() || hasEmergencyOrder;
+    ordersHotspot_.spriteKey     = ordersReady ? "desk_folder_ready" : "desk_folder_closed";
+    ordersHotspot_.glowing       = ordersReady;
+    ordersHotspot_.showBadge     = hasEmergencyOrder || city_.canUseDeskAction();
+    ordersHotspot_.urgentBadge   = hasEmergencyOrder;
+    if (city_.canFlee()) {
+        ordersHotspot_.badgeText = "Escape Ready";
+    } else if (city_.canIssueEmergencyBond()) {
+        ordersHotspot_.badgeText = "Bond Ready";
+    } else if (city_.canUseDeskAction()) {
+        ordersHotspot_.badgeText = "Ready";
+    } else {
+        ordersHotspot_.badgeText.clear();
+    }
+    ordersHotspot_.caption = city_.canUseDeskAction()
+        ? "Orders (O)"
+        : ("Orders (" + to_string(city_.deskActionCooldown) + " mo)");
+    ordersHotspot_.hovered = ordersHotspot_.contains(mouseWorldPos_);
 
     newsHotspot_.spriteKey   = breakingNewsBadge_ ? "newspaper_breaking" : "newspaper_idle";
     newsHotspot_.glowing     = newsBadge_;
@@ -458,13 +484,6 @@ void Game::updateOfficeHub() {
     newsHotspot_.caption     = "Newspaper (N)";
     newsHotspot_.hovered     = newsHotspot_.contains(mouseWorldPos_);
 
-    // Rare strategic desk actions (labels set once in constructor; only enabled/hover change per frame)
-    btnDeskRally_.enabled = city_.canPerformPublicRally();
-    btnDeskRally_.updateHover(mouseWorldPos_);
-
-    btnDeskDeal_.enabled = city_.canPerformBackroomDeal();
-    btnDeskDeal_.updateHover(mouseWorldPos_);
-
     btnAdvanceMonth_.enabled       = !hasCallsLeft;
     btnAdvanceMonth_.isReadyAction = !hasCallsLeft;
     if (btnAdvanceMonth_.enabled) {
@@ -472,20 +491,20 @@ void Game::updateOfficeHub() {
             ? "Go to Election Night"
             : ("End " + string(UIWidgets::monthName(city_.currentMonth)));
     } else {
-        btnAdvanceMonth_.label = "Answer " + to_string(remainingCalls)
-            + (remainingCalls == 1 ? " Call" : " Calls") + " to End Month";
+        btnAdvanceMonth_.label = "Answer Phone First";
     }
     btnAdvanceMonth_.updateHover(mouseWorldPos_);
 
-    // Only enabled & shown when actually unlocked so the desk stays uncluttered
+    // Bond & Flee also appear directly beside End Month whenever unlocked for 1-click access
     btnBond_.enabled = city_.canIssueEmergencyBond();
     btnBond_.updateHover(mouseWorldPos_);
 
     btnFlee_.enabled = city_.canFlee();
-    btnFlee_.label   = "Flee Country (" + UIWidgets::formatCurrency(city_.personalBalance) + ")";
+    btnFlee_.label   = "Flee Country (" + UIWidgets::formatShortK(city_.personalBalance / 1000) + ")";
     btnFlee_.updateHover(mouseWorldPos_);
 
     btnHubHelp_.updateHover(mouseWorldPos_);
+    btnHubMute_.updateHover(mouseWorldPos_);
     btnHubMenu_.updateHover(mouseWorldPos_);
 }
 
@@ -545,7 +564,7 @@ void Game::updateDialogue(float dt) {
     for (UIWidgets::ChoiceCard& card : choiceCards_) {
         card.hovered = card.enabled && card.contains(mouseWorldPos_);
     }
-    btnDialoguePreview_.label = hideChoiceEffects_ ? "Blind Mode: On" : "Blind Mode: Off";
+    btnDialoguePreview_.label = hideChoiceEffects_ ? "Blind Mode (H): On" : "Blind Mode (H): Off";
     btnDialoguePreview_.updateHover(mouseWorldPos_);
 }
 
@@ -665,6 +684,7 @@ void Game::openArchives() {
 void Game::returnToMainMenu() {
     audio_.stopAllSfx();
     showTutorial_ = false;
+    showOrdersModal_ = false;
     confirmOverwriteMenu_ = false;
     inspectedTrophy_.reset();
     stampedChoiceIdx_.reset();
@@ -722,6 +742,7 @@ void Game::startNewTerm() {
     historyCache_.clear();
     statementModal_.reset();
     stampedChoiceIdx_.reset();
+    showOrdersModal_ = false;
     newsBadge_ = false;
     breakingNewsBadge_ = false;
     currentEvent_.reset();
@@ -766,6 +787,7 @@ void Game::continueTerm() {
     statementModal_.reset();
     stampedChoiceIdx_.reset();
     showTutorial_ = false;
+    showOrdersModal_ = false;
     newsBadge_ = !newsCache_.empty();
     breakingNewsBadge_ = false;
     currentEvent_.reset();
@@ -879,6 +901,18 @@ void Game::checkAndLogHeatRumors() {
     }
 }
 
+// Checks for bankruptcy, early recall, or federal raid; records the final chart point if triggered.
+bool Game::checkAndTriggerImmediateEnding() {
+    const EndingType immediate = city_.evaluateImmediateEnding();
+    if (immediate == EndingType::NONE) {
+        return false;
+    }
+    db_.recordHistoryPoint(city_.slotId, city_.currentMonth,
+                           city_.popularity, city_.cityReserves, city_.personalBalance);
+    triggerEnding(immediate, city_.currentMonth);
+    return true;
+}
+
 // Applies the player's choice, logs the newspaper story, spawns HUD popups, saves, and checks endings.
 void Game::onChoiceSelected(const ChoiceData& choice) {
     if (!currentEvent_) {
@@ -903,18 +937,11 @@ void Game::onChoiceSelected(const ChoiceData& choice) {
     newsBadge_ = true;
     currentEvent_.reset();
     refreshNextCallUrgency();
-
     updateMusicForState();
 
-    const EndingType immediate = city_.evaluateImmediateEnding();
-    if (immediate != EndingType::NONE) {
-        db_.recordHistoryPoint(city_.slotId, city_.currentMonth,
-                               city_.popularity, city_.cityReserves, city_.personalBalance);
-        triggerEnding(immediate, city_.currentMonth);
-        return;
+    if (!checkAndTriggerImmediateEnding()) {
+        screen_ = ScreenState::OFFICE_HUB;
     }
-
-    screen_ = ScreenState::OFFICE_HUB;
 }
 
 // Fires when a 15-second Urgent crisis call runs out of time: Mayor freezes, loses 5% approval & gains +3 heat.
@@ -947,15 +974,9 @@ void Game::onUrgentCallTimedOut() {
     refreshNextCallUrgency();
     updateMusicForState();
 
-    const EndingType immediate = city_.evaluateImmediateEnding();
-    if (immediate != EndingType::NONE) {
-        db_.recordHistoryPoint(city_.slotId, city_.currentMonth,
-                               city_.popularity, city_.cityReserves, city_.personalBalance);
-        triggerEnding(immediate, city_.currentMonth);
-        return;
+    if (!checkAndTriggerImmediateEnding()) {
+        screen_ = ScreenState::OFFICE_HUB;
     }
-
-    screen_ = ScreenState::OFFICE_HUB;
 }
 
 // Rare Desk Action 1: Spend $15,000 Treasury for +6% Approval (3-month cooldown).
@@ -965,6 +986,7 @@ void Game::onPublicRallyClicked() {
     if (!city_.performPublicRally()) {
         return;
     }
+    showOrdersModal_ = false;
 
     ChoiceData rallyLog;
     rallyLog.deltaPopularity = Constants::RALLY_POPULARITY_GAIN;
@@ -989,6 +1011,7 @@ void Game::onBackroomDealClicked() {
     if (!city_.performBackroomDeal()) {
         return;
     }
+    showOrdersModal_ = false;
 
     checkAndLogHeatRumors();
     db_.saveGame(city_);
@@ -1001,13 +1024,7 @@ void Game::onBackroomDealClicked() {
     triggerScreenShake(4.0f, 0.20f);
     spawnStatPopups(city_.popularity - prevPop, 0, city_.personalBalance - prevPers);
     updateMusicForState();
-
-    const EndingType immediate = city_.evaluateImmediateEnding();
-    if (immediate != EndingType::NONE) {
-        db_.recordHistoryPoint(city_.slotId, city_.currentMonth,
-                               city_.popularity, city_.cityReserves, city_.personalBalance);
-        triggerEnding(immediate, city_.currentMonth);
-    }
+    checkAndTriggerImmediateEnding();
 }
 
 // Runs end-of-month taxes and upkeep, checks for bankruptcy/election, and shows the summary popup.
@@ -1049,6 +1066,7 @@ void Game::onEmergencyBondClicked() {
     if (!city_.issueEmergencyBond()) {
         return;
     }
+    showOrdersModal_ = false;
 
     ChoiceData bondLog;
     bondLog.deltaPopularity = Constants::BOND_POPULARITY_PENALTY;
@@ -1066,13 +1084,7 @@ void Game::onEmergencyBondClicked() {
     spawnStatPopups(city_.popularity - prevPop, city_.cityReserves - prevRes, 0);
     triggerScreenShake(4.0f, 0.22f);
     updateMusicForState();
-
-    const EndingType immediate = city_.evaluateImmediateEnding();
-    if (immediate != EndingType::NONE) {
-        db_.recordHistoryPoint(city_.slotId, city_.currentMonth,
-                               city_.popularity, city_.cityReserves, city_.personalBalance);
-        triggerEnding(immediate, city_.currentMonth);
-    }
+    checkAndTriggerImmediateEnding();
 }
 
 // Records the final chart point and triggers either escape or airport arrest.
@@ -1080,6 +1092,7 @@ void Game::onFleeClicked() {
     if (!city_.canFlee()) {
         return;
     }
+    showOrdersModal_ = false;
     db_.recordHistoryPoint(city_.slotId, city_.currentMonth,
                            city_.popularity, city_.cityReserves, city_.personalBalance);
     const EndingType flightEnding = city_.evaluateFlightEnding();

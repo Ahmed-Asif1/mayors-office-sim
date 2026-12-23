@@ -21,6 +21,7 @@ public:
     int getMonthlyTaxIncome() const;
     int getMonthlyUpkeep() const;
     int getMonthlyNetBudget() const;
+    int previewMonthlyNetBudget(int index) const;
     int getMonthlyTaxPopularityDelta() const;
 
     bool canIssueEmergencyBond() const;

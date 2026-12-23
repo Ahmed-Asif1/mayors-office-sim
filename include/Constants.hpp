@@ -34,10 +34,9 @@ namespace Constants {
     constexpr int MONTHLY_HEAT_DECAY        = 2; // Public scrutiny cools slightly each month
     constexpr int NUM_TAX_RATES             = 5;
     constexpr int DEFAULT_TAX_RATE_INDEX    = 2;
-    constexpr const char* TAX_RATE_NAMES[]       = { "Very Low", "Low", "Standard", "High", "Austerity" };
-    constexpr const char* TAX_RATE_SHORT_NAMES[] = { "Very Low", "Low", "Standard", "High", "Austerity" };
-    constexpr int TAX_MULTIPLIERS[]              = { 60, 80, 100, 140, 180 }; // dollars per 1% approval
-    constexpr int TAX_POPULARITY_DELTAS[]        = { 4, 2, 0, -3, -6 };       // approval change each month
+    constexpr const char* TAX_RATE_NAMES[]  = { "Very Low", "Low", "Standard", "High", "Austerity" };
+    constexpr int TAX_MULTIPLIERS[]         = { 60, 80, 100, 140, 180 }; // dollars per 1% approval
+    constexpr int TAX_POPULARITY_DELTAS[]   = { 4, 2, 0, -3, -6 };       // approval change each month
 
     // One-time emergency bond settings
     constexpr int BOND_TRIGGER_THRESHOLD  = 20000;
@@ -74,7 +73,7 @@ namespace Constants {
     // Dialogue pacing, audio volumes (0..100), and tactile feedback timings
     constexpr float MUSIC_VOLUME             = 38.0f; // Background music level (lower so it stays calm under dialogue)
     constexpr float SFX_VOLUME               = 62.0f; // Master sound effects level (individual loud SFX scale down in AudioManager)
-    constexpr float TYPEWRITER_CHARS_PER_SEC = 55.0f;
+    constexpr float TYPEWRITER_CHARS_PER_SEC = 76.0f;
     constexpr float STAMP_ANIM_DURATION      = 0.36f;
     constexpr float POPUP_LIFETIME_SECONDS   = 1.6f;
 
@@ -82,16 +81,21 @@ namespace Constants {
     constexpr int RUMOR_TIERS[] = { 20, 40, 60, 75 };
     constexpr int NUM_RUMOR_TIERS = 4;
 
-    // Clickable desk areas in 1280x720 virtual coordinates
-    constexpr float PHONE_HOTSPOT_X     = 186.0f;
-    constexpr float PHONE_HOTSPOT_Y     = 458.0f;
-    constexpr float PHONE_HOTSPOT_W     = 182.0f;
-    constexpr float PHONE_HOTSPOT_H     = 142.0f;
+    // Clickable desk prop areas in 1280x720 virtual coordinates
+    constexpr float PHONE_HOTSPOT_X     = 98.0f;
+    constexpr float PHONE_HOTSPOT_Y     = 436.0f;
+    constexpr float PHONE_HOTSPOT_W     = 192.0f;
+    constexpr float PHONE_HOTSPOT_H     = 148.0f;
 
-    constexpr float NEWS_HOTSPOT_X      = 898.0f;
-    constexpr float NEWS_HOTSPOT_Y      = 464.0f;
-    constexpr float NEWS_HOTSPOT_W      = 205.0f;
-    constexpr float NEWS_HOTSPOT_H      = 136.0f;
+    constexpr float ORDERS_HOTSPOT_X    = 676.0f;
+    constexpr float ORDERS_HOTSPOT_Y    = 446.0f;
+    constexpr float ORDERS_HOTSPOT_W    = 192.0f;
+    constexpr float ORDERS_HOTSPOT_H    = 138.0f;
+
+    constexpr float NEWS_HOTSPOT_X      = 968.0f;
+    constexpr float NEWS_HOTSPOT_Y      = 450.0f;
+    constexpr float NEWS_HOTSPOT_W      = 206.0f;
+    constexpr float NEWS_HOTSPOT_H      = 134.0f;
 
     // Paths relative to the executable folder (plus Windows sans-serif UI fonts)
     constexpr const char* DB_PATH                = "mayors_office.db";

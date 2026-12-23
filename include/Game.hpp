@@ -48,6 +48,8 @@ private:
     };
 
     // Window setup and main loop (src/Game.cpp)
+    void preloadAssets();
+    void initButtonsAndBounds();
     void createWindow(bool fullscreen);
     void toggleFullscreen();
     void applyWindowIcon();
@@ -75,7 +77,9 @@ private:
     void handleArchivesClick(sf::Vector2f mousePos);
     void dismissStatementModal();
     void dismissTutorial();
+    void dismissOrdersModal();
     void changeTaxRate(int newIndex);
+    int hitTestTaxNotch(sf::Vector2f pt) const;
 
     // Core screen drawing (src/GameRender.cpp)
     void render();
@@ -86,6 +90,8 @@ private:
     void renderHud();
     void renderFloatingPopups();
     void renderOfficeHub();
+    void renderDeskTaxRegulator();
+    void renderOrdersModal();
     void renderMonthlyStatementModal();
     void renderTutorialModal();
     void renderEventDialogue();
@@ -114,6 +120,7 @@ private:
     void onChoiceSelected(const ChoiceData& choice);
     void onUrgentCallTimedOut();
     void checkAndLogHeatRumors();
+    bool checkAndTriggerImmediateEnding();
     void onAdvanceMonthClicked();
     void onPublicRallyClicked();
     void onBackroomDealClicked();
@@ -155,12 +162,11 @@ private:
     EndingType ending_ = EndingType::NONE;
     int endingMonthsSurvived_ = 0;
 
-    // Save slot picker (Saves 1-3) and 5 tax rate buttons
+    // Save slot picker (Saves 1-3)
     int selectedSlotId_ = 1;
     bool confirmOverwriteMenu_ = false;
     std::array<SaveSlotSummary, 3> slotSummaries_;
     std::array<sf::FloatRect, 3> slotCardBounds_;
-    std::array<sf::FloatRect, Constants::NUM_TAX_RATES> taxNotchBounds_;
 
     // Animation timers, HUD smoothing, floating popups, screen shake, and dialogue pacing
     sf::Clock animClock_;
@@ -172,10 +178,12 @@ private:
     int archivesPage_ = 0;
     bool hideChoiceEffects_ = false;
     bool showTutorial_ = false;
+    bool showOrdersModal_ = false;
 
     float displayApproval_ = static_cast<float>(Constants::START_POPULARITY);
     float displayTreasury_ = static_cast<float>(Constants::START_RESERVES);
     float displayPersonal_ = static_cast<float>(Constants::START_PERSONAL);
+    float displayTaxNotch_ = static_cast<float>(Constants::DEFAULT_TAX_RATE_INDEX);
     std::vector<FloatingPopup> popups_;
 
     float shakeTimer_ = 0.0f;
@@ -201,13 +209,18 @@ private:
 
     // Office desk hotspots and action buttons
     UIWidgets::Hotspot phoneHotspot_;
+    UIWidgets::Hotspot ordersHotspot_;
     UIWidgets::Hotspot newsHotspot_;
-    UIWidgets::Button btnDeskRally_;
-    UIWidgets::Button btnDeskDeal_;
+    UIWidgets::Button btnOrdersRally_;
+    UIWidgets::Button btnOrdersDeal_;
+    UIWidgets::Button btnOrdersBond_;
+    UIWidgets::Button btnOrdersFlee_;
+    UIWidgets::Button btnCloseOrders_;
     UIWidgets::Button btnAdvanceMonth_;
     UIWidgets::Button btnFlee_;
     UIWidgets::Button btnBond_;
     UIWidgets::Button btnHubHelp_;
+    UIWidgets::Button btnHubMute_;
     UIWidgets::Button btnHubMenu_;
     UIWidgets::Button btnCloseStatement_;
     UIWidgets::Button btnCloseTutorial_;

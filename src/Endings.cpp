@@ -15,74 +15,74 @@ const EndingInfo& endingInfo(EndingType type) {
     static const EndingInfo BANKRUPTCY_INFO = {
         "BANKRUPTCY",
         "CITY GOES BROKE; STATE STEPS IN",
-        "City Hall ran dry on payday, and checks for fire crews bounced before noon. "
-        "The Governor declared a fiscal emergency and took over the building.",
-        "Chained doors outside City Hall.",
+        "City Hall ran dry on payday, and fire crew checks bounced before noon. "
+        "The Governor sent state trustees to take the keys.",
+        "Padlocks on the City Hall doors.",
         "BANKRUPT",
-        "Drain the city treasury down to $0 or below."
+        "Run city reserves down to $0."
     };
     static const EndingInfo VOTED_OUT_EARLY_INFO = {
         "VOTED_OUT_EARLY",
         "VOTERS RECALL MAYOR EARLY",
-        "Public approval collapsed, and neighborhood groups collected recall signatures in two weeks. "
-        "Voters removed the Mayor months before Election Day.",
-        "Crowds demand a recall at City Hall.",
+        "Neighborhood captains filled recall petitions in ten days flat. "
+        "Voters threw the Mayor out months before Election Day.",
+        "Pickets pack the City Hall steps.",
         "RECALLED",
-        "Let public approval drop all the way to 0%."
+        "Let public approval drop to 0%."
     };
     static const EndingInfo HOUSE_RAID_INFO = {
         "HOUSE_RAID",
         "FEDS RAID CITY HALL AT DAWN",
-        "Federal marshals sealed the marble doors at 5:30 AM with indictments and seized bank ledgers. "
-        "Agents traced kickbacks straight to the Mayor's desk.",
-        "Federal agents lock down City Hall.",
+        "Federal marshals sealed the lobby at 5:30 AM and hauled out the bank ledgers. "
+        "Agents traced the kickbacks straight to the Mayor's desk.",
+        "Federal marshals lock down the lobby.",
         "INDICTED",
-        "Push hidden corruption heat past the breaking point."
+        "Push hidden corruption heat past the limit."
     };
     static const EndingInfo AIRPORT_ESCAPE_INFO = {
         "AIRPORT_ESCAPE",
         "MAYOR FLEES ON MIDNIGHT CHARTER",
-        "With six figures wired offshore, a private charter lifted off before reporters reached the strip. "
-        "City Hall opened Monday to a cleared-out desk.",
-        "A private charter lifts off after midnight.",
+        "The Mayor wired six figures offshore and boarded a midnight charter out of town. "
+        "Clerks opened City Hall Monday to a bare desk.",
+        "A midnight charter clears the runway.",
         "ESCAPED",
-        "Stash $120k in personal cash and flee before the feds watch the runway."
+        "Stash $120k and flee before feds watch the runway."
     };
     static const EndingInfo CAUGHT_FLEEING_INFO = {
         "CAUGHT_FLEEING",
         "POLICE NAB MAYOR ON RUNWAY",
-        "Federal agents flagged the Mayor's passport hours before departure. "
-        "Cruisers boxed in the sedan beside the boarding stairs, and a judge denied bail.",
-        "Cruisers box in the Mayor's sedan.",
+        "Agents flagged the Mayor's passport hours before takeoff. "
+        "Patrol cars boxed in the sedan by the boarding stairs, and the judge denied bail.",
+        "Patrol cars trap the Mayor's sedan.",
         "ARRESTED",
-        "Try to flee with $120k after heavy heat puts you on a watchlist."
+        "Try to flee with $120k under heavy federal heat."
     };
     static const EndingInfo HONEST_REELECTION_INFO = {
         "HONEST_REELECTION",
         "REFORM MAYOR WINS SECOND TERM",
-        "City Hall stayed solvent, repaired the streets, and kept its contract books open. "
-        "Working wards turned out in force to award a clear second term.",
-        "Supporters gather on Election Night.",
+        "The Mayor kept the vault full, paved the streets, and opened the contract books. "
+        "Working wards turned out in force for a clean second term.",
+        "Crowds cheer on Election Night.",
         "RE-ELECTED",
         "Finish Month 12 with 55%+ approval and a clean record."
     };
     static const EndingInfo CORRUPT_REELECTION_INFO = {
         "CORRUPT_REELECTION",
-        "MACHINE MAYOR HOLDS CITY HALL",
-        "Ribbon-cuttings and ward favors carried enough precincts to keep City Hall. "
-        "Reporters are still pulling ledgers, though the voters spoke.",
-        "Ward bosses toast another term behind closed doors.",
-        "MACHINE WINS",
-        "Finish Month 12 with 55%+ approval despite heavy corruption heat."
+        "CROOKED MAYOR KEEPS CITY HALL",
+        "Ward bosses and street cash locked up enough precincts to keep City Hall. "
+        "Reporters still hunt the ledgers while the Mayor pours drinks upstairs.",
+        "Ward bosses toast behind closed doors.",
+        "RIGGED WIN",
+        "Finish Month 12 with 55%+ approval and heavy corruption heat."
     };
     static const EndingInfo VOTED_OUT_ELECTION_INFO = {
         "VOTED_OUT_ELECTION",
         "VOTERS OUST ONE-TERM MAYOR",
-        "The administration finished twelve months without bankruptcy or indictment, though voters chose a challenger. "
-        "The Mayor delivered a brief concession speech and packed up.",
-        "One packed box left in the dark office.",
+        "The Mayor finished twelve months without bankruptcy or indictment, then lost at the polls. "
+        "After a short concession speech, aides cleared the desk.",
+        "One packed box in a dark office.",
         "DEFEATED",
-        "Survive to Election Night with less than 55% approval."
+        "Reach Election Night with under 55% approval."
     };
 
     switch (type) {

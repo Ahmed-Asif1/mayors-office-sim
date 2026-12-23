@@ -86,6 +86,12 @@ int CityState::getMonthlyNetBudget() const {
     return getMonthlyTaxIncome() - getMonthlyUpkeep();
 }
 
+// Previews what monthly net budget would be at a given tax notch (used by the desk tax tooltip).
+int CityState::previewMonthlyNetBudget(int index) const {
+    const int safeIdx = clamp(index, 0, Constants::NUM_TAX_RATES - 1);
+    return Constants::TAX_MULTIPLIERS[safeIdx] * popularity - getMonthlyUpkeep();
+}
+
 int CityState::getMonthlyTaxPopularityDelta() const {
     return Constants::TAX_POPULARITY_DELTAS[taxRateIndex];
 }

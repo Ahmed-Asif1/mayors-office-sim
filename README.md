@@ -13,11 +13,13 @@ A 12-month political city-management game written in **C++20** with **SFML 3.1.0
 
 ## Screenshots
 
-| Main Menu (3 Saves) | Phone Call Decisions |
+| Main Menu (3 Slots) | Executive Orders Dossier |
 | :---: | :---: |
-| ![Main Menu](docs/screenshots/main-menu.png) | ![Phone Call](docs/screenshots/phone-call.png) |
-| **The Metropolitan Chronicle** | **Special-Edition Ending & Chart** |
-| ![Newspaper](docs/screenshots/newspaper.png) | ![Ending Report](docs/screenshots/ending-raid.png) |
+| ![Main Menu](docs/screenshots/main-menu.png) | ![Executive Orders](docs/screenshots/executive-orders.png) |
+| **Phone Call Decisions** | **The Metropolitan Chronicle** |
+| ![Phone Call](docs/screenshots/phone-call.png) | ![Newspaper](docs/screenshots/newspaper.png) |
+
+![Ending Report](docs/screenshots/ending-raid.png)
 
 ---
 
@@ -38,26 +40,25 @@ Every choice you sign updates the city's books, prints a front-page story, and s
 
 ### Desk Tools
 
-- **5-Level Tax Slider:** Trade monthly cash against voter approval (`Very Low` to `Austerity`).
-- **Desk Actions (3-Month Cooldown):** Pick **Public Rally** (`-$15k` Treasury, `+6%` Approval) or **Backroom Deal** (`+$12k` Personal, `-3%` Approval, `+10` hidden Heat) once every 3 months.
-- **Emergency Bond & Flee Country:** Stay out of sight until unlocked (`Treasury < $20,000` for a one-time `+$45k` bond; `Personal >= $120,000` to attempt an airport escape).
-- **Blind Mode (`H`):** Hides stat preview pills during phone calls if you want to play purely from the dialogue.
-- **3 Saves, Past Terms Archive & 8-Ending Trophy Gallery:** Auto-saves after every decision, desk action, and month across `Save 1-3`. Inside **Archives**, switch between **Past Terms** and the **Trophies (X/8)** shelf to inspect unlocked front-page endings or read hints for locked ones.
+- **Brass Tax Regulator:** A 5-notch desktop lever right on the mahogany desk (`Very Low` to `Austerity`) that trades monthly cash against voter approval. Hovering previews the exact monthly budget impact before you click.
+- **Executive Orders Folder (`O`):** A physical manila dossier on the desk holding **Public Rally** (`-$15k` Treasury, `+6%` Approval), **Backroom Deal** (`+$12k` Personal, `-3%` Approval, `+10` hidden Heat) on a shared 3-month cooldown, plus **Emergency Bond** (`Treasury < $20,000`) and **Midnight Charter** (`Personal >= $120,000`) once unlocked.
+- **Blind Mode (`H`):** Hides inline stat previews during phone calls if you want to decide purely from the dialogue.
+- **3 Save Slots, Past Terms Archive & 8-Ending Trophy Gallery:** Auto-saves after every decision, order, and month across `Slot 1-3`. Inside **Archives**, switch between **Past Terms** and the **Trophies (X/8)** shelf to inspect unlocked front-page endings or read hints for locked ones.
 
 ---
 
 ## The 8 Endings
 
-| Ending | How You Get It |
-| :--- | :--- |
-| **Municipal Default** | City Treasury drops to `$0` or below |
-| **Recalled Early** | Public Approval hits `0%` before Election Night |
-| **Federal Raid** | Hidden Corruption Heat reaches `85%+` |
-| **Airport Escape** | Click **Flee Country** (`Personal >= $120,000`) with Heat `< 75%` |
-| **Caught Fleeing** | Click **Flee Country** (`Personal >= $120,000`) with Heat `>= 75%` |
-| **Honest Re-Election** | Finish Month 12 with Approval `>= 55%` and Heat `< 40%` |
-| **Corrupt Re-Election** | Finish Month 12 with Approval `>= 55%` and Heat `>= 40%` |
-| **Voted Out** | Finish Month 12 with Approval `< 55%` |
+| Ending | Headline | How You Get It |
+| :--- | :--- | :--- |
+| **Municipal Default** | *City Goes Broke; State Steps In* | City Treasury drops to `$0` or below |
+| **Recalled Early** | *Voters Recall Mayor Early* | Public Approval hits `0%` before Election Night |
+| **Federal Raid** | *Feds Raid City Hall at Dawn* | Hidden Corruption Heat reaches `85%+` |
+| **Airport Escape** | *Mayor Flees on Midnight Charter* | Board **Midnight Charter** (`Personal >= $120,000`) with Heat `< 75%` |
+| **Caught Fleeing** | *Police Nab Mayor on Runway* | Board **Midnight Charter** (`Personal >= $120,000`) with Heat `>= 75%` |
+| **Honest Re-Election** | *Reform Mayor Wins Second Term* | Finish Month 12 with Approval `>= 55%` and Heat `< 40%` |
+| **Corrupt Re-Election** | *Crooked Mayor Keeps City Hall* | Finish Month 12 with Approval `>= 55%` and Heat `>= 40%` |
+| **Voted Out** | *Voters Oust One-Term Mayor* | Finish Month 12 with Approval `< 55%` |
 
 ---
 
@@ -66,12 +67,13 @@ Every choice you sign updates the city's books, prints a front-page story, and s
 | Where | Input | Action |
 | :--- | :--- | :--- |
 | **Anywhere** | `F11` or `Alt+Enter` | Toggle fullscreen (16:9 letterboxed) |
-| **Gameplay** | `M` | Mute / unmute music and sound effects |
+| **Gameplay** | `M` or click `Mute` in HUD | Mute / unmute music and sound effects |
 | **Office Desk** | `P` / `C` or click Phone | Answer the next call |
+| **Office Desk** | `Left` / `Right` (`[` / `]`) or click Tax Regulator | Slide the 5-notch brass tax lever |
+| **Office Desk** | `O` or click Orders Folder | Open the **Executive Orders** dossier |
 | **Office Desk** | `N` or click Newspaper | Read *The Metropolitan Chronicle* |
-| **Office Desk** | `Left` / `Right` (`[` / `]`) | Change Tax Rate |
 | **Office Desk** | `Space` / `Enter` | End Month and settle taxes/upkeep |
-| **Office Desk** | `?` or `F1` | Open the 1-page **How to Play** card |
+| **Office Desk** | `?` or `F1` | Open the **Mayor's Briefing** guide |
 | **Phone Call** | `Space` or click memo | Finish typewriter reveal immediately |
 | **Phone Call** | `1`-`4` or click card | Stamp and sign that choice |
 | **Phone Call** | `H` | Toggle Blind Mode |
@@ -133,7 +135,7 @@ Mayor Game/
 └── assets/
     ├── sql/                   # schema.sql (7 tables) and seed.sql (48 events, 152 choices, 4 rumors)
     ├── fonts/                 # 3 editorial serif TrueType fonts (paired with Segoe UI sans-serif)
-    ├── textures/              # Normal/crisis office, idle/ringing phone, idle/breaking paper, 12 portraits, 8 UI icons/trophies/stamp, 8 ending photos
+    ├── textures/              # Normal/crisis office, phone, brass tax regulator, orders folder, newspaper, 12 portraits, 10 UI icons/trophies/stamp, 8 ending photos
     └── audio/                 # 8 OGG music tracks (-18 LUFS) + 9 WAV sound effects
 ```
 

@@ -146,18 +146,43 @@ void Game::dismissTutorial() {
     }
 }
 
-// Changes the tax slider level if valid, saves the change, and plays a page-flip sound.
+// Closes the Executive Orders dossier modal.
+void Game::dismissOrdersModal() {
+    showOrdersModal_ = false;
+    audio_.playSfx("page_flip");
+}
+
+// Changes the tax slider level if valid, saves the change, and plays a crisp click sound.
 void Game::changeTaxRate(int newIndex) {
     if (newIndex < 0 || newIndex >= Constants::NUM_TAX_RATES || newIndex == city_.taxRateIndex) {
         return;
     }
     city_.setTaxRate(newIndex);
     db_.saveGame(city_);
-    audio_.playSfx("page_flip");
+    audio_.playSfx("clock_tick");
+}
+
+// Maps a click on the Brass Tax Regulator prop (or its nameplate) to notch 0..4, or -1 if outside.
+int Game::hitTestTaxNotch(sf::Vector2f pt) const {
+    const sf::FloatRect hitArea(
+        {Layout::DESK_TAX_PLATE.position.x, Layout::DESK_TAX_PROP.position.y},
+        {Layout::DESK_TAX_PLATE.size.x,
+         (Layout::DESK_TAX_PLATE.position.y + Layout::DESK_TAX_PLATE.size.y) - Layout::DESK_TAX_PROP.position.y}
+    );
+    if (!hitArea.contains(pt)) {
+        return -1;
+    }
+    // Map the active slot span across the brass faceplate into 5 equal click zones.
+    const float slotLeft  = Layout::DESK_TAX_PROP.position.x + Layout::DESK_TAX_PROP.size.x * 0.14f;
+    const float slotRight = Layout::DESK_TAX_PROP.position.x + Layout::DESK_TAX_PROP.size.x * 0.78f;
+    const float norm = (pt.x - slotLeft) / (slotRight - slotLeft);
+    const int idx = static_cast<int>(norm * static_cast<float>(Constants::NUM_TAX_RATES));
+    return (idx < 0) ? 0 : ((idx >= Constants::NUM_TAX_RATES) ? (Constants::NUM_TAX_RATES - 1) : idx);
 }
 
 // Keyboard shortcuts on the office desk:
-// P/C = answer phone, N = open newspaper, Space/Enter = end month, Left/Right = change tax rate.
+// P/C = answer phone, O = Executive Orders folder, N = newspaper,
+// Space/Enter = end month, Left/Right = slide tax lever.
 void Game::handleOfficeHubKey(sf::Keyboard::Key key) {
     if (statementModal_) {
         if (key == sf::Keyboard::Key::Space ||
@@ -168,10 +193,20 @@ void Game::handleOfficeHubKey(sf::Keyboard::Key key) {
         return;
     }
 
+    if (showOrdersModal_) {
+        if (key == sf::Keyboard::Key::Escape || key == sf::Keyboard::Key::O) {
+            dismissOrdersModal();
+        }
+        return;
+    }
+
     if (key == sf::Keyboard::Key::P || key == sf::Keyboard::Key::C) {
         if (hasPendingCalls()) {
             openNextTelephoneEvent();
         }
+    } else if (key == sf::Keyboard::Key::O) {
+        audio_.playSfx("page_flip");
+        showOrdersModal_ = true;
     } else if (key == sf::Keyboard::Key::N) {
         openNewspaper();
     } else if (key == sf::Keyboard::Key::Space || key == sf::Keyboard::Key::Enter) {
@@ -267,7 +302,7 @@ void Game::handleMainMenuClick(sf::Vector2f mousePos) {
     }
 }
 
-// Handles clicks on the office desk: tax picker, desk actions, phone, newspaper, and action buttons.
+// Handles clicks on the office desk: HUD controls, 4 desk props, Executive Orders modal, and bottom bar.
 void Game::handleOfficeHubClick(sf::Vector2f mousePos) {
     if (showTutorial_) {
         if (btnCloseTutorial_.contains(mousePos)) {
@@ -283,9 +318,40 @@ void Game::handleOfficeHubClick(sf::Vector2f mousePos) {
         return;
     }
 
+    if (showOrdersModal_) {
+        if (btnCloseOrders_.contains(mousePos) || !Layout::ORDERS_MODAL.contains(mousePos)) {
+            dismissOrdersModal();
+            return;
+        }
+        if (city_.canPerformPublicRally() && btnOrdersRally_.contains(mousePos)) {
+            onPublicRallyClicked();
+            return;
+        }
+        if (city_.canPerformBackroomDeal() && btnOrdersDeal_.contains(mousePos)) {
+            onBackroomDealClicked();
+            return;
+        }
+        if (city_.canIssueEmergencyBond() && btnOrdersBond_.contains(mousePos)) {
+            audio_.playSfx("stamp_thud");
+            onEmergencyBondClicked();
+            return;
+        }
+        if (city_.canFlee() && btnOrdersFlee_.contains(mousePos)) {
+            audio_.playSfx("stamp_thud");
+            onFleeClicked();
+            return;
+        }
+        return;
+    }
+
     if (btnHubHelp_.contains(mousePos)) {
         audio_.playSfx("page_flip");
         showTutorial_ = true;
+        return;
+    }
+
+    if (btnHubMute_.contains(mousePos)) {
+        audio_.toggleMute();
         return;
     }
 
@@ -295,20 +361,15 @@ void Game::handleOfficeHubClick(sf::Vector2f mousePos) {
         return;
     }
 
-    for (int i = 0; i < Constants::NUM_TAX_RATES; ++i) {
-        if (taxNotchBounds_[static_cast<size_t>(i)].contains(mousePos)) {
-            changeTaxRate(i);
-            return;
-        }
-    }
-
-    if (city_.canPerformPublicRally() && btnDeskRally_.contains(mousePos)) {
-        onPublicRallyClicked();
+    const int taxIdx = hitTestTaxNotch(mousePos);
+    if (taxIdx >= 0) {
+        changeTaxRate(taxIdx);
         return;
     }
 
-    if (city_.canPerformBackroomDeal() && btnDeskDeal_.contains(mousePos)) {
-        onBackroomDealClicked();
+    if (ordersHotspot_.contains(mousePos)) {
+        audio_.playSfx("page_flip");
+        showOrdersModal_ = true;
         return;
     }
 

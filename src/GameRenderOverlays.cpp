@@ -54,15 +54,15 @@ static void drawNewsEffects(sf::RenderTarget& target, const NewsEntry& story,
 // Returns an in-world editorial note + compact UI gameplay warning tag for each heat rumor tier.
 static pair<const char*, const char*> rumorWarningNotes(int eventId) {
     switch (eventId) {
-        case -20: return { "Editorial: Unexplained contracts are drawing attention.", "Heat 20+ · Rising Scrutiny" };
-        case -40: return { "Editorial: City Hall bookkeeping is under press scrutiny.", "Heat 40+ · No Clean Win" };
-        case -60: return { "Editorial: Federal agents have opened an active inquiry.", "Heat 60+ · Raid Risk" };
-        case -75: return { "Editorial: Federal prosecutors have opened grand jury hearings.", "Heat 75+ · Airport Watched" };
+        case -20: return { "Editorial: Unexplained contracts are drawing attention.", "Heat 20+  |  Rising Scrutiny" };
+        case -40: return { "Editorial: City Hall bookkeeping is under press scrutiny.", "Heat 40+  |  No Clean Win" };
+        case -60: return { "Editorial: Federal agents have opened an active inquiry.", "Heat 60+  |  Raid Risk" };
+        case -75: return { "Editorial: Federal prosecutors have opened grand jury hearings.", "Heat 75+  |  Airport Watched" };
         default:  return { "Editorial: Investigators are watching City Hall closely.", "High Scrutiny" };
     }
 }
 
-// Draws the paginated Newspaper overlay showing past decisions and red heat-rumor warnings.
+// Draws the paginated Newspaper overlay using clean broadsheet rules (only Breaking Rumors get a crimson box).
 void Game::renderNewspaperView() {
     const sf::Font& font   = assets_.getSerifFont();
     const sf::Font& bold   = assets_.getSerifBoldFont();
@@ -75,26 +75,28 @@ void Game::renderNewspaperView() {
     // Newspaper masthead (weather reacts to City Hall crisis state)
     const string weatherLine = city_.isCrisisState() ? "CITY EDITION\nWeather: Storm Watch" : "CITY EDITION\nWeather: Fair";
     drawPanel(window_, Layout::NEWSPAPER_EAR_LEFT, COLOR_PAPER_ALT, COLOR_INK_RULE, 1.0f);
-    drawText(window_, weatherLine, font, 11, city_.isCrisisState() ? COLOR_RED : COLOR_INK, 205.0f, 51.0f);
+    drawText(window_, weatherLine, font, 11, city_.isCrisisState() ? COLOR_RED : COLOR_INK,
+             Layout::NEWSPAPER_EAR_LEFT.position.x + 10.0f, Layout::NEWSPAPER_EAR_LEFT.position.y + 5.0f);
     drawPanel(window_, Layout::NEWSPAPER_EAR_RIGHT, COLOR_PAPER_ALT, COLOR_INK_RULE, 1.0f);
-    drawText(window_, "PRICE: 5 CENTS\nCity Hall Desk", font, 11, COLOR_INK, 948.0f, 51.0f);
+    drawText(window_, "PRICE: 5 CENTS\nCity Hall Desk", font, 11, COLOR_INK,
+             Layout::NEWSPAPER_EAR_RIGHT.position.x + 12.0f, Layout::NEWSPAPER_EAR_RIGHT.position.y + 5.0f);
 
-    drawCenteredText(window_, "THE METROPOLITAN CHRONICLE", bold, 26, COLOR_INK, 640.0f, 46.0f);
-    drawCenteredText(window_, "\"Your City's Daily News & Politics\"", italic, 11, COLOR_INK_MUTED, 640.0f, 78.0f);
-    drawRule(window_, 196.0f, 100.0f, 888.0f, 2.0f, COLOR_INK_RULE);
-    drawRule(window_, 196.0f, 104.0f, 888.0f, 1.0f, COLOR_INK_RULE);
+    drawCenteredText(window_, "THE METROPOLITAN CHRONICLE", bold, 26, COLOR_INK, 640.0f, 44.0f);
+    drawCenteredText(window_, "\"Your City's Daily News & Politics\"", italic, 11, COLOR_INK_MUTED, 640.0f, 76.0f);
+    drawRule(window_, 196.0f, 98.0f, 888.0f, 2.0f, COLOR_INK_RULE);
+    drawRule(window_, 196.0f, 102.0f, 888.0f, 1.0f, COLOR_INK_RULE);
 
-    drawText(window_, "VOL. CXIV  No. " + to_string(41 + city_.currentMonth), bold, 12, COLOR_INK, 202.0f, 108.0f);
-    drawCenteredText(window_, "CITY HALL · " + toUpperAscii(monthName(city_.currentMonth)) + " · YEAR 1",
-                     bold, 12, COLOR_INK, 640.0f, 108.0f);
+    drawText(window_, "VOL. CXIV  No. " + to_string(41 + city_.currentMonth), bold, 12, COLOR_INK, 202.0f, 107.0f);
+    drawCenteredText(window_, "CITY HALL  |  " + toUpperAscii(monthName(city_.currentMonth)) + "  |  YEAR 1",
+                     bold, 12, COLOR_INK, 640.0f, 107.0f);
     drawRightText(window_, "PAGE " + to_string(newspaperPage_ + 1) + " OF " + to_string(maxNewspaperPage() + 1),
-                  bold, 12, COLOR_INK, 1080.0f, 108.0f);
+                  bold, 12, COLOR_INK, 1080.0f, 107.0f);
     drawRule(window_, 196.0f, 126.0f, 888.0f, 2.0f, COLOR_INK_RULE);
 
     if (newsCache_.empty()) {
         drawCenteredText(window_, "NO NEWS YET", bold, 22, COLOR_INK, 640.0f, 290.0f);
-        drawCenteredText(window_, "No decisions have been made yet this term.", italic, 18, COLOR_INK_MUTED, 640.0f, 336.0f);
-        drawCenteredText(window_, "Click the Telephone on your desk to take your first call.", italic, 18, COLOR_INK_MUTED, 640.0f, 364.0f);
+        drawCenteredText(window_, "No decisions have been printed yet this term.", italic, 18, COLOR_INK_MUTED, 640.0f, 336.0f);
+        drawCenteredText(window_, "Pick up the phone on your desk to take your first call.", italic, 18, COLOR_INK_MUTED, 640.0f, 364.0f);
     } else {
         const int startIdx = newspaperPage_ * NEWS_PER_PAGE;
         const int endIdx = min(static_cast<int>(newsCache_.size()), startIdx + NEWS_PER_PAGE);
@@ -115,24 +117,28 @@ void Game::renderNewspaperView() {
         float curY = 138.0f;
         for (int i = startIdx; i < endIdx; ++i) {
             const NewsEntry& story = newsCache_[static_cast<size_t>(i)];
-            // Negative event IDs mark hidden-heat rumor articles (skip -99 from older saves).
             const bool isRumor = (story.eventId < 0 && story.eventId != -99);
-            const sf::FloatRect cardRect({198.0f, curY}, {884.0f, 136.0f});
+            const sf::FloatRect cardRect({198.0f, curY}, {884.0f, 134.0f});
+
+            // Only Breaking Rumor alerts get a framed crimson box; regular articles read like clean newsprint.
+            const bool prevWasRumor = (i > startIdx) &&
+                (newsCache_[static_cast<size_t>(i - 1)].eventId < 0 &&
+                 newsCache_[static_cast<size_t>(i - 1)].eventId != -99);
             if (isRumor) {
                 drawDoubleFrame(cardRect, COLOR_PAPER_ALT, COLOR_RED, COLOR_RED, 2.0f, 4.0f);
-            } else {
-                drawPanel(window_, cardRect, COLOR_PAPER_ALT, sf::Color(156, 140, 114), 1.0f);
+            } else if (i > startIdx && !prevWasRumor) {
+                drawRule(window_, 204.0f, curY - 4.0f, 872.0f, 1.0f, sf::Color(178, 162, 136));
             }
 
-            const float leftX  = 216.0f;
-            const float rightX = 1064.0f;
-            const float textW  = 848.0f;
+            const float leftX  = isRumor ? 216.0f : 204.0f;
+            const float rightX = isRumor ? 1064.0f : 1076.0f;
+            const float textW  = rightX - leftX;
             const string monthUpper = toUpperAscii(monthName(story.month));
 
             drawText(window_, isRumor ? ("BREAKING RUMOR  |  " + monthUpper) : ("CITY NEWS  |  " + monthUpper),
-                     bold, 12, isRumor ? COLOR_RED : COLOR_INK_MUTED, leftX, curY + 9.0f);
+                     bold, 12, isRumor ? COLOR_RED : COLOR_INK_MUTED, leftX, curY + 8.0f);
             drawRightText(window_, isRumor ? "INVESTIGATIVE DESK" : ("STORY #" + to_string(nextStoryNum--)),
-                          bold, 11, isRumor ? COLOR_RED : COLOR_INK_MUTED, rightX, curY + 10.0f);
+                          bold, 11, isRumor ? COLOR_RED : COLOR_INK_MUTED, rightX, curY + 9.0f);
 
             string headline = story.headline;
             const string prefix = "[INVESTIGATIVE DESK] ";
@@ -140,29 +146,29 @@ void Game::renderNewspaperView() {
                 headline = headline.substr(prefix.size());
             }
 
-            drawText(window_, headline, bold, 20, isRumor ? COLOR_RED : COLOR_INK, leftX, curY + 26.0f, textW);
-            drawRule(window_, leftX, curY + 53.0f, textW, 1.0f, isRumor ? COLOR_RED : sf::Color(186, 172, 146));
+            drawText(window_, headline, bold, 21, isRumor ? COLOR_RED : COLOR_INK, leftX, curY + 25.0f, textW);
+            drawRule(window_, leftX, curY + 53.0f, textW, 1.0f, isRumor ? COLOR_RED : sf::Color(196, 182, 156));
             drawWrappedText(window_, story.articleBody, font, 16, COLOR_INK, leftX, curY + 60.0f, textW, 1.24f);
 
             if (isRumor) {
                 const auto [editorialNote, heatTag] = rumorWarningNotes(story.eventId);
-                drawText(window_, editorialNote, italic, 13, COLOR_RED, leftX, curY + 108.0f, 610.0f);
-                drawRightText(window_, heatTag, uiBold, 11, COLOR_RED, rightX, curY + 110.0f);
+                drawText(window_, editorialNote, italic, 13, COLOR_RED, leftX, curY + 106.0f, 610.0f);
+                drawRightText(window_, heatTag, uiBold, 11, COLOR_RED, rightX, curY + 108.0f);
             } else {
-                drawNewsEffects(window_, story, font, bold, italic, leftX, curY + 108.0f);
+                drawNewsEffects(window_, story, font, bold, italic, leftX, curY + 106.0f);
             }
 
             curY += 146.0f;
         }
     }
 
-    // Compact live City Hall snapshot strip at the foot of the broadsheet
-    drawPanel(window_, sf::FloatRect({198.0f, 582.0f}, {884.0f, 32.0f}), COLOR_PAPER_ALT, sf::Color(156, 140, 114), 1.0f);
+    // Live City Hall footer ledger
+    drawRule(window_, 196.0f, 582.0f, 888.0f, 1.0f, sf::Color(168, 152, 124));
     const string ledger = "CITY HALL BRIEF:   Approval " + to_string(city_.popularity) + "%"
                         + "   |   Treasury " + formatCurrency(city_.cityReserves)
                         + "   |   Tax: " + string(Constants::TAX_RATE_NAMES[city_.taxRateIndex])
                         + "   |   Printed Stories: " + to_string(newsCache_.size());
-    drawCenteredText(window_, ledger, bold, 12, COLOR_INK_MUTED, 640.0f, 591.0f, 860.0f);
+    drawCenteredText(window_, ledger, bold, 12, COLOR_INK_MUTED, 640.0f, 594.0f, 860.0f);
 
     drawRule(window_, 196.0f, 624.0f, 888.0f, 2.0f, COLOR_INK_RULE);
     btnNewsPrev_.draw(window_, uiBold, 14);
@@ -175,7 +181,7 @@ static pair<const char*, sf::Color> endingBannerStyle(EndingType ending) {
     const sf::Color goldInk(128, 86, 20);
     switch (ending) {
         case EndingType::HONEST_REELECTION:  return { "ELECTION EXTRA   |   HONEST RE-ELECTION", COLOR_GREEN };
-        case EndingType::CORRUPT_REELECTION: return { "ELECTION EXTRA   |   MACHINE HOLDS CITY HALL", goldInk };
+        case EndingType::CORRUPT_REELECTION: return { "ELECTION EXTRA   |   TAINTED RE-ELECTION", goldInk };
         case EndingType::AIRPORT_ESCAPE:     return { "SPECIAL EDITION   |   MIDNIGHT ESCAPE", goldInk };
         case EndingType::CAUGHT_FLEEING:     return { "SPECIAL EDITION   |   ARRESTED ON THE TARMAC", COLOR_RED };
         case EndingType::HOUSE_RAID:         return { "SPECIAL EDITION   |   FEDERAL INDICTMENT", COLOR_RED };
@@ -204,32 +210,33 @@ void Game::renderEndingScreen() {
     drawPanel(window_, Layout::ENDING_BANNER, accentCol, COLOR_INK_RULE, 1.5f);
     drawCenteredText(window_, bannerLabel, bold, 13, sf::Color(248, 242, 226), 640.0f, 79.0f, 960.0f);
 
-    drawCenteredText(window_, info.title, bold, 30, accentCol, 640.0f, 108.0f, 980.0f);
-    drawRule(window_, 148.0f, 148.0f, 984.0f, 2.0f, COLOR_INK_RULE);
-    drawRule(window_, 148.0f, 152.0f, 984.0f, 1.0f, COLOR_INK_RULE);
+    drawCenteredText(window_, info.title, bold, 30, accentCol, 640.0f, 108.0f, Layout::ENDING_BANNER.size.x);
+    drawRule(window_, Layout::ENDING_BANNER.position.x, 148.0f, Layout::ENDING_BANNER.size.x, 2.0f, COLOR_INK_RULE);
+    drawRule(window_, Layout::ENDING_BANNER.position.x, 152.0f, Layout::ENDING_BANNER.size.x, 1.0f, COLOR_INK_RULE);
 
     // Left top: story epilogue + prominent front-page photo with editorial caption
     const string photoKey = "ending_" + toLowerAscii(info.code);
     if (assets_.hasTextureFile(photoKey)) {
-        drawWrappedText(window_, info.epilogue, font, 15, COLOR_INK, 148.0f, 162.0f, 362.0f, 1.24f);
+        drawWrappedText(window_, info.epilogue, font, 15, COLOR_INK, 144.0f, 164.0f, 354.0f, 1.26f);
         drawDoubleFrame(Layout::ENDING_PHOTO, sf::Color(28, 24, 20), COLOR_INK_RULE, sf::Color(168, 148, 112), 2.0f, 3.0f);
         drawFittedSprite(window_, assets_.getTexture(photoKey), Layout::ENDING_PHOTO, 4.0f);
         drawCenteredText(window_, info.photoCaption, italic, 11, COLOR_INK_MUTED,
-                         Layout::ENDING_PHOTO.position.x + Layout::ENDING_PHOTO.size.x * 0.5f, 281.0f, 224.0f);
+                         Layout::ENDING_PHOTO.position.x + Layout::ENDING_PHOTO.size.x * 0.5f,
+                         Layout::ENDING_PHOTO.position.y + Layout::ENDING_PHOTO.size.y + 4.0f, 240.0f);
     } else {
-        drawWrappedText(window_, info.epilogue, font, 16, COLOR_INK, 148.0f, 162.0f, 596.0f, 1.24f);
+        drawWrappedText(window_, info.epilogue, font, 16, COLOR_INK, 144.0f, 164.0f, 602.0f, 1.26f);
     }
 
     // Left middle: 12-month performance chart
     renderEndingChart(Layout::ENDING_CHART);
 
-    // Left bottom: key headlines from this term (clean "Dec · Headline" broadsheet index style)
-    drawRule(window_, 148.0f, 474.0f, 596.0f, 1.0f, sf::Color(168, 152, 124));
-    drawText(window_, "KEY HEADLINES FROM YOUR TERM", bold, 13, COLOR_RED, 148.0f, 481.0f);
+    // Left bottom: key headlines from this term
+    drawRule(window_, 144.0f, 476.0f, 602.0f, 1.0f, sf::Color(168, 152, 124));
+    drawText(window_, "KEY HEADLINES FROM YOUR TERM", bold, 13, COLOR_RED, 144.0f, 483.0f);
     if (newsCache_.empty()) {
-        drawText(window_, "No headlines were recorded before the term ended.", italic, 14, COLOR_INK_MUTED, 148.0f, 504.0f);
+        drawText(window_, "No headlines were recorded before the term ended.", italic, 14, COLOR_INK_MUTED, 144.0f, 506.0f);
     } else {
-        float hY = 502.0f;
+        float hY = 504.0f;
         for (const NewsEntry& n : newsCache_) {
             const bool isRumor = (n.eventId < 0 && n.eventId != -99);
             string headline = n.headline;
@@ -237,28 +244,34 @@ void Game::renderEndingScreen() {
             if (headline.starts_with(prefix)) {
                 headline = headline.substr(prefix.size());
             }
-            const string monthTag = string(monthShortName(n.month)) + " · ";
+            const string monthTag = string(monthShortName(n.month)) + "  |  ";
             const string line = monthTag + headline;
-            sf::Text hTxt(bold, toSfString(wrapText(line, bold, 13, 592.0f)), 13);
+            sf::Text hTxt(bold, toSfString(wrapText(line, bold, 13, 598.0f)), 13);
             hTxt.setFillColor(isRumor ? COLOR_RED : COLOR_INK);
             const sf::FloatRect hb = hTxt.getLocalBounds();
             if (hY + hb.size.y + hb.position.y > 612.0f) break;
-            hTxt.setPosition({148.0f, hY});
+            hTxt.setPosition({144.0f, hY});
             window_.draw(hTxt);
             hY += hb.size.y + hb.position.y + 8.0f;
         }
     }
 
     // Right column: final stats summary + editorial verdict + hidden corruption reveal
-    drawRule(window_, 758.0f, 162.0f, 1.5f, 450.0f, COLOR_INK_RULE);
-    drawPanel(window_, Layout::ENDING_AUDIT_BOX, COLOR_PAPER_ALT, COLOR_INK_RULE, 1.5f);
-    drawCenteredText(window_, "END-OF-TERM SUMMARY", bold, 16, COLOR_INK, 952.0f, 172.0f);
-    drawRule(window_, 788.0f, 198.0f, 328.0f, 1.0f, COLOR_INK_RULE);
+    const sf::FloatRect& audit = Layout::ENDING_AUDIT_BOX;
+    const float auditCenterX = audit.position.x + audit.size.x * 0.5f;
+    const float auditLeftX   = audit.position.x + 20.0f;
+    const float auditRightX  = audit.position.x + audit.size.x - 20.0f;
+    const float auditInnerW  = auditRightX - auditLeftX;
+
+    drawVerticalRule(window_, 758.0f, audit.position.y, audit.size.y, 1.5f, COLOR_INK_RULE);
+    drawPanel(window_, audit, COLOR_PAPER_ALT, COLOR_INK_RULE, 1.5f);
+    drawCenteredText(window_, "END-OF-TERM SUMMARY", bold, 16, COLOR_INK, auditCenterX, audit.position.y + 12.0f);
+    drawRule(window_, auditLeftX, audit.position.y + 38.0f, auditInnerW, 1.0f, COLOR_INK_RULE);
 
     auto drawStatRow = [&](float y, const string& label, const string& val, sf::Color valCol) {
-        drawText(window_, label, font, 14, COLOR_INK_MUTED, 792.0f, y);
-        drawRightText(window_, val, bold, 14, valCol, 1112.0f, y);
-        drawRule(window_, 792.0f, y + 23.0f, 320.0f, 1.0f, sf::Color(186, 172, 146));
+        drawText(window_, label, font, 14, COLOR_INK_MUTED, auditLeftX, y);
+        drawRightText(window_, val, bold, 14, valCol, auditRightX, y);
+        drawRule(window_, auditLeftX, y + 23.0f, auditInnerW, 1.0f, sf::Color(186, 172, 146));
     };
 
     drawStatRow(206.0f, "Verdict:", info.verdictStamp, accentCol);
@@ -272,20 +285,20 @@ void Game::renderEndingScreen() {
 
     const sf::Color heatCol = (city_.corruptionHeat >= Constants::HEAT_CORRUPT_ELECTION_MIN) ? COLOR_RED : COLOR_GREEN;
     drawDoubleFrame(Layout::ENDING_HEAT_BOX, COLOR_PAPER, heatCol, heatCol, 2.0f, 4.0f);
-    // Measure heading width so the flame icon never touches the text.
+    // Measure heading width so the investigative warning icon never touches the title.
     const string heatTitle = "HIDDEN CORRUPTION REPORT";
     if (city_.corruptionHeat >= Constants::HEAT_CORRUPT_ELECTION_MIN) {
         sf::Text probe(bold, toSfString(heatTitle), 13);
         const float titleW = probe.getLocalBounds().size.x;
-        const float totalW = 20.0f + 6.0f + titleW;
-        const float startX = round(952.0f - totalW * 0.5f);
+        const float totalW = 22.0f + 6.0f + titleW;
+        const float startX = round(auditCenterX - totalW * 0.5f);
         drawFittedSprite(window_, assets_.getTexture("icon_heat"),
-                         sf::FloatRect({startX, 416.0f}, {20.0f, 20.0f}), 0.0f);
-        drawText(window_, heatTitle, bold, 13, heatCol, startX + 26.0f, 419.0f);
+                         sf::FloatRect({startX, 416.0f}, {22.0f, 22.0f}), 0.0f);
+        drawText(window_, heatTitle, bold, 13, heatCol, startX + 28.0f, 420.0f);
     } else {
-        drawCenteredText(window_, heatTitle, bold, 13, heatCol, 952.0f, 419.0f);
+        drawCenteredText(window_, heatTitle, bold, 13, heatCol, auditCenterX, 420.0f);
     }
-    drawCenteredText(window_, "CORRUPTION HEAT: " + to_string(city_.corruptionHeat) + "%", bold, 22, heatCol, 952.0f, 448.0f);
+    drawCenteredText(window_, "CORRUPTION HEAT: " + to_string(city_.corruptionHeat) + "%", bold, 22, heatCol, auditCenterX, 449.0f);
 
     // Visual heat bar with centered 85% raid threshold tick
     drawPanel(window_, Layout::ENDING_HEAT_BAR, sf::Color(220, 210, 188), COLOR_INK_RULE, 1.0f);
@@ -298,8 +311,8 @@ void Game::renderEndingScreen() {
     }
     const float raidTickX = Layout::ENDING_HEAT_BAR.position.x
         + Layout::ENDING_HEAT_BAR.size.x * (static_cast<float>(Constants::HEAT_HOUSE_RAID_THRESHOLD) / static_cast<float>(Constants::MAX_HEAT));
-    drawRule(window_, raidTickX, Layout::ENDING_HEAT_BAR.position.y - 2.0f, 2.0f, Layout::ENDING_HEAT_BAR.size.y + 4.0f, COLOR_INK);
-    drawCenteredText(window_, "85% Raid", font, 11, COLOR_INK_MUTED, min(raidTickX, 1068.0f), Layout::ENDING_HEAT_BAR.position.y + 20.0f);
+    drawVerticalRule(window_, raidTickX, Layout::ENDING_HEAT_BAR.position.y - 2.0f, Layout::ENDING_HEAT_BAR.size.y + 4.0f, 2.0f, COLOR_INK);
+    drawCenteredText(window_, "85% Raid", font, 11, COLOR_INK_MUTED, min(raidTickX, 1072.0f), Layout::ENDING_HEAT_BAR.position.y + 20.0f);
 
     string heatVerdict;
     if (city_.corruptionHeat >= Constants::HEAT_HOUSE_RAID_THRESHOLD) {
@@ -311,9 +324,9 @@ void Game::renderEndingScreen() {
     } else {
         heatVerdict = "Clean record (stayed under " + to_string(Constants::HEAT_CORRUPT_ELECTION_MIN) + "% heat).";
     }
-    drawCenteredWrappedText(window_, heatVerdict, italic, 14, COLOR_INK, 952.0f, 534.0f, 288.0f, 1.24f);
+    drawCenteredWrappedText(window_, heatVerdict, italic, 14, COLOR_INK, auditCenterX, 536.0f, 292.0f, 1.24f);
 
-    drawRule(window_, 148.0f, 622.0f, 984.0f, 2.0f, COLOR_INK_RULE);
+    drawRule(window_, Layout::ENDING_BANNER.position.x, 624.0f, Layout::ENDING_BANNER.size.x, 2.0f, COLOR_INK_RULE);
     btnEndingMenu_.draw(window_, uiBold, 14);
     btnEndingArchives_.draw(window_, uiBold, 14);
 }

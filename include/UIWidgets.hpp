@@ -62,6 +62,9 @@ namespace UIWidgets {
     void drawRule(sf::RenderTarget& target, float x, float y, float width,
                   float thickness = 1.0f, sf::Color color = sf::Color(58, 48, 36, 255));
 
+    void drawVerticalRule(sf::RenderTarget& target, float x, float y, float height,
+                          float thickness = 1.0f, sf::Color color = sf::Color(112, 90, 56, 255));
+
     // Draws left-aligned text at (x, y); shrinks font size if maxWidth > 0 and text is too wide.
     void drawText(sf::RenderTarget& target, const std::string& str,
                   const sf::Font& font, unsigned int size, sf::Color color,
@@ -124,21 +127,24 @@ namespace UIWidgets {
                   bool hideEffects = false) const;
     };
 
-    // Progress bar for stats like approval (accepts float value for smooth animation).
+    // Progress bar for stats like approval (accepts float value for smooth animation
+    // and an optional target tick, such as the 55% re-election mark).
     struct StatBar {
         sf::FloatRect bounds;
         std::string label;
         float value = 50.0f;
         float max = 100.0f;
+        float targetMark = -1.0f;
 
         StatBar() = default;
-        StatBar(sf::FloatRect rect, std::string text, float val, float maxVal = 100.0f)
-            : bounds(rect), label(std::move(text)), value(val), max(maxVal) {}
+        StatBar(sf::FloatRect rect, std::string text, float val, float maxVal = 100.0f, float mark = -1.0f)
+            : bounds(rect), label(std::move(text)), value(val), max(maxVal), targetMark(mark) {}
 
         void draw(sf::RenderTarget& target, const sf::Font& font) const;
     };
 
-    // Clickable desk item (phone or newspaper) with a label and optional alert badge.
+    // Clickable desk prop (phone, orders folder, or newspaper) with contact shadow,
+    // subtle hover lift, brass nameplate, and optional floating alert tag.
     struct Hotspot {
         sf::FloatRect bounds;
         std::string spriteKey;
@@ -153,7 +159,14 @@ namespace UIWidgets {
         Hotspot(sf::FloatRect rect, std::string key, std::string title)
             : bounds(rect), spriteKey(std::move(key)), caption(std::move(title)) {}
 
-        bool contains(sf::Vector2f pt) const { return bounds.contains(pt); }
+        // Covers both the prop sprite and the brass nameplate directly underneath it.
+        bool contains(sf::Vector2f pt) const {
+            const sf::FloatRect fullArea(
+                {bounds.position.x - 4.0f, bounds.position.y},
+                {bounds.size.x + 8.0f, bounds.size.y + 32.0f}
+            );
+            return fullArea.contains(pt);
+        }
         void draw(sf::RenderTarget& target, AssetManager& assets, float pulseSeconds) const;
     };
 
