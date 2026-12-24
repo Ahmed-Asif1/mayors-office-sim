@@ -129,7 +129,9 @@ string buildContextualEpilogue(EndingType type, int popularity, int reserves,
     switch (type) {
         case EndingType::BANKRUPTCY:
             if (heat >= 60) {
-                story += " State auditors also found federal kickback trails — marshals waited by the side door.";
+                story += " State auditors also found federal kickback trails, and marshals waited by the side door.";
+            } else if (flags.contains("bond_issued")) {
+                story += " The emergency bailout loan bought a few extra weeks, then buried the ledger under interest.";
             } else if (personal >= 60000) {
                 story += " Reporters noticed the city ran dry while the Mayor's private accounts swelled.";
             }
@@ -138,13 +140,19 @@ string buildContextualEpilogue(EndingType type, int popularity, int reserves,
         case EndingType::VOTED_OUT_EARLY:
             if (heat >= 60) {
                 story += " Voters beat the federal grand jury by days; prosecutors filed charges before the desk cleared.";
+            } else if (flags.contains("protest_crackdown")) {
+                story += " Photos of the Civic Square sweep hung on every precinct wall as recall ballots opened.";
+            } else if (flags.contains("water_coverup")) {
+                story += " South Ward parents brought jars of brown tap water straight to the recall hearing.";
             } else if (mobTies) {
                 story += " Dockside rumors tied City Hall to Don Moretti right as the recall ballots opened.";
             }
             break;
 
         case EndingType::HOUSE_RAID:
-            if (mobTies) {
+            if (flags.contains("files_shredded")) {
+                story += " Plumbers and federal agents pulled wet voucher strips straight out of the basement drain.";
+            } else if (mobTies) {
                 story += " Wiretaps from Don Moretti's waterfront crew sealed the conspiracy counts.";
             } else if (personal >= 120000) {
                 story += " Marshals froze the offshore charter account minutes before the Mayor reached the strip.";
@@ -156,13 +164,17 @@ string buildContextualEpilogue(EndingType type, int popularity, int reserves,
         case EndingType::AIRPORT_ESCAPE:
             if (mobTies || flags.contains("casino_approved")) {
                 story += " Back home, reporters traced the offshore wire straight to waterfront and casino kickbacks.";
+            } else if (flags.contains("water_coverup")) {
+                story += " The Mayor cleared the coast hours before South Ward lab sheets hit the front page.";
             } else if (reserves <= 30000) {
                 story += " City Hall was left nearly broke while the charter crossed the coast.";
             }
             break;
 
         case EndingType::CAUGHT_FLEEING:
-            if (mobTies) {
+            if (flags.contains("flipped_on_mob")) {
+                story += " Turning over Moretti's dock ledgers did not erase the rest of the Mayor's paper trail.";
+            } else if (mobTies) {
                 story += " Don Moretti's port brokers cut deals with prosecutors before sunrise.";
             } else if (popularity <= 25) {
                 story += " Angry taxpayers packed the courthouse steps as bail was denied.";
@@ -170,7 +182,9 @@ string buildContextualEpilogue(EndingType type, int popularity, int reserves,
             break;
 
         case EndingType::HONEST_REELECTION:
-            if (flags.contains("open_press") || flags.contains("union_ally")) {
+            if (flags.contains("whistleblower_protected")) {
+                story += " Shielding the finance clerk turned a late-October leak into the campaign's finest hour.";
+            } else if (flags.contains("open_press") || flags.contains("union_ally")) {
                 story += " Open ledgers and loyal union halls turned Election Night into a landmark sweep.";
             } else if (reserves >= 150000) {
                 story += " Bond raters praised the strong city surplus heading into Term Two.";
@@ -180,6 +194,8 @@ string buildContextualEpilogue(EndingType type, int popularity, int reserves,
         case EndingType::CORRUPT_REELECTION:
             if (heat >= 65) {
                 story += " Federal prosecutors watched the victory speech from across the street, sharpening subpoenas.";
+            } else if (flags.contains("protest_crackdown")) {
+                story += " Downtown precincts stayed quiet behind police barricades while ward captains counted ballots.";
             } else if (mobTies) {
                 story += " Don Moretti's crews toasted from the riverfront, expecting four more quiet years.";
             }
@@ -188,6 +204,8 @@ string buildContextualEpilogue(EndingType type, int popularity, int reserves,
         case EndingType::VOTED_OUT_ELECTION:
             if (heat >= 45) {
                 story += " Losing the vote was only the start; the incoming Mayor promised to hand the ledgers to federal agents.";
+            } else if (flags.contains("bond_issued")) {
+                story += " Voters never forgave the steep bailout bond and the monthly debt drain that followed.";
             } else if (personal >= 80000) {
                 story += " Even in defeat, the Mayor walked out with a heavy private bank account.";
             }

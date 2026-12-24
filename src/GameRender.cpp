@@ -420,7 +420,7 @@ void Game::renderDeskTaxRegulator() {
     const bool readyToReviewTax = !blocked && !hasPendingCalls();
     const int shownIdx = hovered ? hoveredNotch : city_.taxRateIndex;
     const int shownPopDelta = Constants::TAX_POPULARITY_DELTAS[shownIdx];
-    const string popStr = (shownPopDelta > 0 ? "+" : "") + to_string(shownPopDelta) + "%";
+    const string popStr = (shownPopDelta > 0 ? "+" : "") + to_string(shownPopDelta) + "% Pop";
     const string plateLabel = "Tax: " + string(Constants::TAX_RATE_NAMES[shownIdx]) + " (" + popStr + ")";
 
     drawPanel(window_, Layout::DESK_TAX_PLATE,
@@ -437,7 +437,7 @@ void Game::renderDeskTaxRegulator() {
     if (hovered) {
         const int previewNet = city_.previewMonthlyNetBudget(hoveredNotch);
         const string tip = string(Constants::TAX_RATE_NAMES[hoveredNotch])
-                         + ": " + formatShortCurrencyDelta(previewNet) + "/mo  |  " + popStr + " Pop";
+                         + ": " + formatShortCurrencyDelta(previewNet) + "/mo  |  " + popStr;
         const float tipW = 228.0f;
         const sf::FloatRect tipRect(
             {round(box.position.x + (box.size.x - tipW) * 0.5f), round(box.position.y - 26.0f)},
@@ -799,14 +799,22 @@ void Game::renderEventDialogue() {
     const float memoW = memo.size.x - 48.0f;
 
     drawPanel(window_, memo, COLOR_PAPER, sf::Color(92, 74, 52, 255), 1.5f);
-    string callHeader = string(monthName(city_.currentMonth))
-                      + "  |  Call " + to_string(city_.eventsCompletedInMonth + 1)
-                      + " of " + to_string(targetEventsForCurrentQueue());
-    if (currentEvent_->requiredFlag && !currentEvent_->requiredFlag->empty()) {
-        callHeader += "  |  Follow-up";
-    }
+    const string callHeader = string(monthName(city_.currentMonth))
+                            + "  |  Call " + to_string(city_.eventsCompletedInMonth + 1)
+                            + " of " + to_string(targetEventsForCurrentQueue());
     drawText(window_, callHeader, uiBold, 13, currentEvent_->isUrgent ? COLOR_RED : COLOR_INK_MUTED,
              memoL, memo.position.y + 15.0f);
+
+    // Highlight story-chain callbacks with a compact inline crimson tag so past choices feel visible.
+    if (currentEvent_->requiredFlag && !currentEvent_->requiredFlag->empty()) {
+        const sf::Text headerProbe = makeCrispText(uiBold, callHeader, 13);
+        const float headerW = (headerProbe.getLocalBounds().size.x + headerProbe.getLocalBounds().position.x)
+                            * headerProbe.getScale().x;
+        const sf::FloatRect tagRect({round(memoL + headerW + 14.0f), memo.position.y + 13.0f}, {86.0f, 20.0f});
+        drawPanel(window_, tagRect, COLOR_RED, COLOR_GOLD_EDGE, 1.0f);
+        drawCenteredText(window_, "FOLLOW-UP", uiBold, 10, sf::Color(250, 244, 230, 255),
+                         tagRect.position.x + tagRect.size.x * 0.5f, tagRect.position.y + 4.0f);
+    }
     btnDialoguePreview_.draw(window_, uiBold, 11);
 
     drawRule(window_, memoL, memo.position.y + 44.0f, memoW, 1.5f, sf::Color(158, 140, 112, 255));

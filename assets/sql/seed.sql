@@ -29,7 +29,7 @@ INSERT INTO events (event_id, month, sequence_order, speaker_name, portrait_key,
  'Heating pipes burst in the Eastside towers! Tenants are freezing, seniors are trapped upstairs, and landlords duck our calls.',
  NULL, NULL, 1),
 (204, 2, 3, 'City Treasurer', 'treasurer',
- 'Bond bids close at four. A Wall Street outfit slipped in a private offer with steeper fees. Take a look, or stay with local bids?',
+ 'Bond bids close at four. A Wall Street syndicate slid a private offer under the door with hefty fees. Take a look, or stick with local banks?',
  NULL, NULL, 0),
 (205, 2, 1, 'Don Moretti', 'mob_boss',
  'Fine dinner last month, Mayor. Your inspectors keep holding up my riverfront trucks. Call them off, and we look after our friends.',
@@ -74,7 +74,7 @@ INSERT INTO events (event_id, month, sequence_order, speaker_name, portrait_key,
  'Sanitation crews blocked Broadway with garbage trucks after two men threw out their backs. Buy hydraulic lifts, or the trash piles up.',
  NULL, NULL, 1),
 (502, 5, 3, 'Secretary', 'secretary',
- 'Caterers, brass bands, and a sharp promoter packed the lobby for the Summer Harbor Festival. Bids close at five.',
+ 'Local caterers and a slick outside promoter are waiting in the lobby over the Summer Harbor Festival. He wants sole food rights on the piers.',
  NULL, NULL, 0),
 
 -- MONTH 6 (Harbor Customs / Prosecutor Council Probe + Developer Taxes + Heatwave)
@@ -102,7 +102,7 @@ INSERT INTO events (event_id, month, sequence_order, speaker_name, portrait_key,
  'We traced two Riverside Casino shell firms straight to your Treasurer''s post office box. We run it at dawn unless you talk.',
  'casino_approved', 'water_coverup', 0),
 (703, 7, 2, 'Police Chief', 'police_chief',
- 'An ethics panel wants six months of precinct overtime slips and car bills. Half my captains are sweating over those drawers.',
+ 'An ethics panel wants six months of precinct overtime slips and squad car bills. Half my captains locked their filing cabinets.',
  NULL, NULL, 0),
 (704, 7, 3, 'City Treasurer', 'treasurer',
  'The main river bridge failed inspection. Engineers demand fresh steel before autumn freight rigs buckle the span.',
@@ -110,7 +110,7 @@ INSERT INTO events (event_id, month, sequence_order, speaker_name, portrait_key,
 
 -- MONTH 8 (Mob Haulers Scandal vs Union School Roofs + Federal Grant Audit + State Auditors)
 (801, 8, 1, 'Chronicle Editor', 'editor',
- 'Our cameraman caught your cut-rate haulers dumping trash in Pine Creek marsh at 2 AM. We got crisp shots of the plates.',
+ 'Our cameraman caught your cut-rate haulers dumping trash in Pine Creek marsh at 2 AM. We have clear shots of the license plates.',
  'mob_haulers', NULL, 0),
 (802, 8, 1, 'Labor Union Boss', 'union_boss',
  'You backed our sanitation crews in May, and union men remember. Our roofers want to fix the leaking school roofs at cost.',
@@ -161,12 +161,12 @@ INSERT INTO events (event_id, month, sequence_order, speaker_name, portrait_key,
  'Three thousand marchers packed Civic Square with news cameras rolling. My line holds for now, Mayor, so give me clear orders.',
  NULL, NULL, 1),
 (1102, 11, 3, 'Secretary', 'secretary',
- 'Big donors and ward captains packed the Grand Hotel ballroom. Almost every table sent a private favor slip with its check.',
+ 'Big contractors and ward captains packed the Grand Hotel ballroom tonight. Nearly every check arrived folded around a private favor.',
  NULL, NULL, 0),
 
 -- MONTH 12 (Crackdown Injunction vs Union Turnout Mobilization + Debate + Election Eve)
 (1201, 12, 1, 'City Judge', 'judge',
- 'Civil rights lawyers filed an injunction over your Civic Square sweep. I drop my ruling at six.',
+ 'Civil rights lawyers filed an injunction over your Civic Square sweep. I sign my ruling at six.',
  'protest_crackdown', NULL, 0),
 (1202, 12, 1, 'Labor Union Boss', 'union_boss',
  'Word spread you walked out on the Grand Hotel donors. Union halls want to run free voter shuttles all day tomorrow.',
@@ -175,7 +175,7 @@ INSERT INTO events (event_id, month, sequence_order, speaker_name, portrait_key,
  'The debate goes live in five minutes. My neighbors are outside asking about city debt and backroom deals. What is your answer?',
  NULL, NULL, 1),
 (1204, 12, 3, 'Police Chief', 'police_chief',
- 'Polls open at six, Mayor. Precinct captains want to know how many badges you want at the school doors.',
+ 'Polls open at six, Mayor. Ward bosses are already leaning on precinct captains. How many badges do you want at the school doors?',
  NULL, NULL, 0);
 
 -- ============================================================================
@@ -745,13 +745,13 @@ INSERT INTO choices (choice_id, event_id, choice_text, min_popularity, min_reser
 -- ============================================================================
 
 INSERT INTO rumors (min_heat, headline, body) VALUES
-(20, 'WHISPERS IN THE SECOND-FLOOR HALL',
- 'Records clerks say several city contracts cleared your desk with no review. Nobody will talk on the record yet.'),
-(40, 'REPORTERS PULL CITY HALL LEDGERS',
- 'Two Chronicle reporters spent the afternoon checking city invoices and vendor filings at the county clerk''s counter.'),
-(60, 'FEDERAL AGENTS HAUL FINANCE BOXES',
- 'Men in dark suits parked unmarked sedans behind City Hall and loaded six cartons of folders into the trunk.'),
-(75, 'GRAND JURY MEETS; FEDS WATCH RUNWAY',
- 'Two City Hall aides testified before a federal grand jury this morning. Airfield hands say feds now watch charter flights.');
+(20, 'CLERKS QUESTION UNCHECKED CITY HALL VOUCHERS',
+ 'Second-floor clerks say no-bid vouchers keep clearing the Mayor''s desk after five. Nobody will put a name to it yet.'),
+(40, 'CHRONICLE TRACES SHELL FIRMS TO CITY HALL',
+ 'Reporters pulled county filings matching three city vendors to the same downtown post office box. Tough questions await.'),
+(60, 'FEDS SEIZE SIX BOXES FROM FINANCE VAULT',
+ 'Unmarked sedans pulled behind City Hall at dusk as federal agents carried sealed invoice cartons straight out the alley.'),
+(75, 'GRAND JURY SWORN IN; FEDS WATCH THE RUNWAY',
+ 'Two City Hall aides took the oath behind closed doors at dawn. Hangar crews say federal marshals now log every charter.');
 
 COMMIT;

@@ -53,10 +53,10 @@ static void drawNewsEffects(sf::RenderTarget& target, const NewsEntry& story,
 // Returns an in-world editorial note + compact UI gameplay warning tag for each heat rumor tier.
 static pair<const char*, const char*> rumorWarningNotes(int eventId) {
     switch (eventId) {
-        case -20: return { "Editorial: Unexplained contracts are drawing attention.", "Heat 20+  |  Rising Scrutiny" };
-        case -40: return { "Editorial: City Hall bookkeeping is under press scrutiny.", "Heat 40+  |  No Clean Win" };
-        case -60: return { "Editorial: Federal agents have opened an active inquiry.", "Heat 60+  |  Raid Risk" };
-        case -75: return { "Editorial: Federal prosecutors have opened grand jury hearings.", "Heat 75+  |  Airport Watched" };
+        case -20: return { "Editorial: Back-channel deals are drawing quiet hallway talk.", "Heat 20+  |  Rising Scrutiny" };
+        case -40: return { "Editorial: Chronicle auditors have pulled City Hall's ledgers.", "Heat 40+  |  No Clean Win" };
+        case -60: return { "Editorial: Federal agents are building a live case file.", "Heat 60+  |  Raid Risk" };
+        case -75: return { "Editorial: Grand jury seated; feds now watch every charter runway.", "Heat 75+  |  Airport Watched" };
         default:  return { "Editorial: Investigators are watching City Hall closely.", "High Scrutiny" };
     }
 }
@@ -506,7 +506,7 @@ void Game::renderArchivesView() {
             drawCenteredText(window_, eInfo.verdictStamp, uiBold, 11, sf::Color(250, 245, 232, 255),
                              stampRect.position.x + stampRect.size.x * 0.5f, stampRect.position.y + 5.0f, 108.0f);
 
-            const string title = "#" + to_string(r.runId) + " · " + formatMayorTitle(r.mayorName) + " — " + r.endingTitle;
+            const string title = "#" + to_string(r.runId) + " · " + formatMayorTitle(r.mayorName) + "  |  " + r.endingTitle;
             drawText(window_, title, uiBold, 15, COLOR_INK, Layout::ARCHIVES_ROW_X + 140.0f, curY + 12.0f, 748.0f);
 
             const string stats = "Term: " + to_string(r.monthsSurvived) + "/" + to_string(Constants::MAX_MONTHS) + " Mo"

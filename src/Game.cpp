@@ -451,6 +451,17 @@ void Game::updateOfficeHub() {
             btnOrdersBond_.enabled  = city_.canIssueEmergencyBond();
             btnOrdersFlee_.enabled  = city_.canFlee();
 
+            if (!city_.canUseDeskAction()) {
+                const string cdLabel = "Cooldown (" + to_string(city_.deskActionCooldown) + " mo)";
+                btnOrdersRally_.label = cdLabel;
+                btnOrdersDeal_.label  = cdLabel;
+            } else {
+                btnOrdersRally_.label = city_.canPerformPublicRally()
+                    ? "Hold Public Rally"
+                    : ("Needs > " + UIWidgets::formatShortK(Constants::RALLY_COST / 1000) + " Treasury");
+                btnOrdersDeal_.label  = "Cut Backroom Deal";
+            }
+
             btnOrdersRally_.updateHover(mouseWorldPos_);
             btnOrdersDeal_.updateHover(mouseWorldPos_);
             btnOrdersBond_.updateHover(mouseWorldPos_);
@@ -863,6 +874,10 @@ void Game::openNextTelephoneEvent() {
     } else if (currentEvent_->isUrgent) {
         audio_.playMusic("urgent_call.ogg");
     }
+    if (currentEvent_->isUrgent) {
+        // Immediate watch-tick cue so the 15s countdown registers while urgent music fades in.
+        audio_.playSfx("clock_tick", 1.15f);
+    }
 
     choiceCards_.clear();
     const size_t numChoices = min<size_t>(currentEvent_->choices.size(), 4);
@@ -988,6 +1003,9 @@ void Game::onChoiceSelected(const ChoiceData& choice) {
         } else if (!chosenHeadline.empty()) {
             showDeskToast("HOT OFF THE PRESS", chosenHeadline, false, 3.2f);
         }
+        if (hasPendingCalls() && nextCallIsUrgent_) {
+            audio_.playSfx("phone_ring");
+        }
         screen_ = ScreenState::OFFICE_HUB;
     }
 }
@@ -1024,6 +1042,9 @@ void Game::onUrgentCallTimedOut() {
 
     if (!checkAndTriggerImmediateEnding()) {
         showDeskToast("CRISIS LINE DROPPED", timeoutLog.newsHeadline, true, 3.8f);
+        if (hasPendingCalls() && nextCallIsUrgent_) {
+            audio_.playSfx("phone_ring");
+        }
         screen_ = ScreenState::OFFICE_HUB;
     }
 }
