@@ -82,17 +82,17 @@ namespace Constants {
     constexpr int NUM_RUMOR_TIERS = 4;
 
     // Clickable desk prop areas in 1280x720 virtual coordinates
-    constexpr float PHONE_HOTSPOT_X     = 98.0f;
+    constexpr float PHONE_HOTSPOT_X     = 94.0f;
     constexpr float PHONE_HOTSPOT_Y     = 436.0f;
     constexpr float PHONE_HOTSPOT_W     = 192.0f;
     constexpr float PHONE_HOTSPOT_H     = 148.0f;
 
-    constexpr float ORDERS_HOTSPOT_X    = 676.0f;
-    constexpr float ORDERS_HOTSPOT_Y    = 446.0f;
-    constexpr float ORDERS_HOTSPOT_W    = 192.0f;
-    constexpr float ORDERS_HOTSPOT_H    = 138.0f;
+    constexpr float ORDERS_HOTSPOT_X    = 688.0f;
+    constexpr float ORDERS_HOTSPOT_Y    = 460.0f;
+    constexpr float ORDERS_HOTSPOT_W    = 172.0f;
+    constexpr float ORDERS_HOTSPOT_H    = 124.0f;
 
-    constexpr float NEWS_HOTSPOT_X      = 968.0f;
+    constexpr float NEWS_HOTSPOT_X      = 972.0f;
     constexpr float NEWS_HOTSPOT_Y      = 450.0f;
     constexpr float NEWS_HOTSPOT_W      = 206.0f;
     constexpr float NEWS_HOTSPOT_H      = 134.0f;

@@ -111,6 +111,7 @@ void Game::initButtonsAndBounds() {
     );
     btnHubHelp_        = UIWidgets::Button(Layout::BTN_HUB_HELP, "?");
     btnHubMute_        = UIWidgets::Button(Layout::BTN_HUB_MUTE, "Mute");
+    btnHubFullscreen_  = UIWidgets::Button(Layout::BTN_HUB_FULLSCREEN, "Full");
     btnHubMenu_        = UIWidgets::Button(Layout::BTN_HUB_MENU, "Menu");
     btnCloseStatement_ = UIWidgets::Button(Layout::BTN_CLOSE_STATEMENT, "Continue", true, false, true);
     btnCloseStatement_.isReadyAction = true;
@@ -190,13 +191,24 @@ void Game::spawnStatPopups(int deltaPop, int deltaReserves, int deltaPersonal) {
     }
 }
 
+void Game::showDeskToast(const string& tag, const string& headline, bool urgent, float duration) {
+    if (headline.empty()) {
+        return;
+    }
+    toastTag_      = tag;
+    toastText_     = headline;
+    toastUrgent_   = urgent;
+    toastDuration_ = max(duration, 0.5f);
+    toastTimer_    = toastDuration_;
+}
+
 void Game::triggerScreenShake(float magnitude, float duration) {
     shakeMagnitude_ = max(shakeMagnitude_, magnitude);
     shakeDuration_  = max(duration, 0.05f);
     shakeTimer_     = shakeDuration_;
 }
 
-// Opens (or recreates) the SFML window in windowed or fullscreen mode and applies the 16:9 view.
+// Opens (or recreates) the SFML window in windowed or borderless fullscreen mode and applies the 16:9 view.
 void Game::createWindow(bool fullscreen) {
     isFullscreen_ = fullscreen;
     sf::ContextSettings settings;
@@ -204,7 +216,9 @@ void Game::createWindow(bool fullscreen) {
 
     if (fullscreen) {
         const sf::VideoMode desktop = sf::VideoMode::getDesktopMode();
-        window_.create(desktop, Constants::WINDOW_TITLE, sf::State::Fullscreen, settings);
+        // Borderless fullscreen at native desktop size avoids Windows exclusive-fullscreen DPI blur & flicker.
+        window_.create(desktop, Constants::WINDOW_TITLE, sf::Style::None, sf::State::Windowed, settings);
+        window_.setPosition({0, 0});
     } else {
         window_.create(
             sf::VideoMode({Constants::WINDOW_WIDTH, Constants::WINDOW_HEIGHT}),
@@ -317,6 +331,12 @@ void Game::update(float dt) {
         popups_.end()
     );
 
+    // Decay desk headline toast only while the desk is visible (never expires behind a modal)
+    if (toastTimer_ > 0.0f && screen_ == ScreenState::OFFICE_HUB &&
+        !showTutorial_ && !statementModal_ && !showOrdersModal_) {
+        toastTimer_ = max(0.0f, toastTimer_ - dt);
+    }
+
     // Decay screen shake
     if (shakeTimer_ > 0.0f) {
         shakeTimer_ = max(0.0f, shakeTimer_ - dt);
@@ -405,19 +425,21 @@ void Game::updateMainMenu() {
 
 // Updates desk props, badges, Executive Orders dossier buttons, and bottom bar buttons.
 void Game::updateOfficeHub() {
-    btnHubMute_.label    = audio_.isMuted() ? "Muted" : "Mute";
-    btnHubMute_.isDanger = audio_.isMuted();
+    btnHubMute_.label       = audio_.isMuted() ? "Muted" : "Mute";
+    btnHubMute_.isDanger    = audio_.isMuted();
+    btnHubFullscreen_.label = isFullscreen_ ? "Win" : "Full";
 
     if (showTutorial_ || statementModal_ || showOrdersModal_) {
-        phoneHotspot_.hovered    = false;
-        ordersHotspot_.hovered   = false;
-        newsHotspot_.hovered     = false;
-        btnAdvanceMonth_.hovered = false;
-        btnFlee_.hovered         = false;
-        btnBond_.hovered         = false;
-        btnHubHelp_.hovered      = false;
-        btnHubMute_.hovered      = false;
-        btnHubMenu_.hovered      = false;
+        phoneHotspot_.hovered     = false;
+        ordersHotspot_.hovered    = false;
+        newsHotspot_.hovered      = false;
+        btnAdvanceMonth_.hovered  = false;
+        btnFlee_.hovered          = false;
+        btnBond_.hovered          = false;
+        btnHubHelp_.hovered       = false;
+        btnHubMute_.hovered       = false;
+        btnHubFullscreen_.hovered = false;
+        btnHubMenu_.hovered       = false;
         if (showTutorial_) {
             btnCloseTutorial_.label = (city_.currentMonth == 1 && city_.eventsCompletedInMonth == 0) ? "Start Term" : "Got It";
             btnCloseTutorial_.updateHover(mouseWorldPos_);
@@ -505,6 +527,7 @@ void Game::updateOfficeHub() {
 
     btnHubHelp_.updateHover(mouseWorldPos_);
     btnHubMute_.updateHover(mouseWorldPos_);
+    btnHubFullscreen_.updateHover(mouseWorldPos_);
     btnHubMenu_.updateHover(mouseWorldPos_);
 }
 
@@ -689,6 +712,7 @@ void Game::returnToMainMenu() {
     inspectedTrophy_.reset();
     stampedChoiceIdx_.reset();
     popups_.clear();
+    toastTimer_ = 0.0f;
     refreshSlotSummaries();
     unlockedEndingsCache_ = db_.getUnlockedEndings();
     audio_.playMusic("menu_theme.ogg");
@@ -743,6 +767,7 @@ void Game::startNewTerm() {
     statementModal_.reset();
     stampedChoiceIdx_.reset();
     showOrdersModal_ = false;
+    toastTimer_ = 0.0f;
     newsBadge_ = false;
     breakingNewsBadge_ = false;
     currentEvent_.reset();
@@ -788,6 +813,7 @@ void Game::continueTerm() {
     stampedChoiceIdx_.reset();
     showTutorial_ = false;
     showOrdersModal_ = false;
+    toastTimer_ = 0.0f;
     newsBadge_ = !newsCache_.empty();
     breakingNewsBadge_ = false;
     currentEvent_.reset();
@@ -919,9 +945,13 @@ void Game::onChoiceSelected(const ChoiceData& choice) {
         return;
     }
 
-    const int prevPop  = city_.popularity;
-    const int prevRes  = city_.cityReserves;
-    const int prevPers = city_.personalBalance;
+    const int prevPop          = city_.popularity;
+    const int prevRes          = city_.cityReserves;
+    const int prevPers         = city_.personalBalance;
+    const bool couldFleeBefore = city_.canFlee();
+    const bool couldBondBefore = city_.canIssueEmergencyBond();
+    // Copy headline before currentEvent_.reset() frees the ChoiceData backing memory.
+    const string chosenHeadline = choice.newsHeadline;
 
     city_.applyChoice(choice);
     db_.logDecision(city_.slotId, city_.currentMonth, currentEvent_->eventId, choice);
@@ -940,6 +970,24 @@ void Game::onChoiceSelected(const ChoiceData& choice) {
     updateMusicForState();
 
     if (!checkAndTriggerImmediateEnding()) {
+        if (!couldFleeBefore && city_.canFlee()) {
+            showDeskToast("FLIGHT READY",
+                          "$120k stashed! Click Flee Country below or Personal Cash above.",
+                          true, 4.5f);
+        } else if (!couldBondBefore && city_.canIssueEmergencyBond()) {
+            showDeskToast("BOND UNLOCKED",
+                          "Treasury low! Emergency Bond ready below or in Orders (O).",
+                          true, 4.2f);
+        } else if (!newsCache_.empty() && newsCache_.front().eventId < 0 && newsCache_.front().eventId != -99) {
+            string rumorLine = newsCache_.front().headline;
+            const string prefix = "[INVESTIGATIVE DESK] ";
+            if (rumorLine.starts_with(prefix)) {
+                rumorLine = rumorLine.substr(prefix.size());
+            }
+            showDeskToast("BREAKING RUMOR", rumorLine, true, 4.0f);
+        } else if (!chosenHeadline.empty()) {
+            showDeskToast("HOT OFF THE PRESS", chosenHeadline, false, 3.2f);
+        }
         screen_ = ScreenState::OFFICE_HUB;
     }
 }
@@ -975,6 +1023,7 @@ void Game::onUrgentCallTimedOut() {
     updateMusicForState();
 
     if (!checkAndTriggerImmediateEnding()) {
+        showDeskToast("CRISIS LINE DROPPED", timeoutLog.newsHeadline, true, 3.8f);
         screen_ = ScreenState::OFFICE_HUB;
     }
 }
@@ -983,6 +1032,7 @@ void Game::onUrgentCallTimedOut() {
 void Game::onPublicRallyClicked() {
     const int prevPop = city_.popularity;
     const int prevRes = city_.cityReserves;
+    const bool couldBondBefore = city_.canIssueEmergencyBond();
     if (!city_.performPublicRally()) {
         return;
     }
@@ -1002,12 +1052,18 @@ void Game::onPublicRallyClicked() {
     audio_.playSfx("cheering");
     spawnStatPopups(city_.popularity - prevPop, city_.cityReserves - prevRes, 0);
     updateMusicForState();
+    if (!couldBondBefore && city_.canIssueEmergencyBond()) {
+        showDeskToast("BOND UNLOCKED", "Treasury low! Emergency Bond ready below or in Orders (O).", true, 4.2f);
+    } else {
+        showDeskToast("HOT OFF THE PRESS", rallyLog.newsHeadline, false, 3.2f);
+    }
 }
 
 // Rare Desk Action 2: Gain +$12,000 Personal Cash at +10 Hidden Heat & -3% Approval (3-month cooldown).
 void Game::onBackroomDealClicked() {
-    const int prevPop  = city_.popularity;
-    const int prevPers = city_.personalBalance;
+    const int prevPop          = city_.popularity;
+    const int prevPers         = city_.personalBalance;
+    const bool couldFleeBefore = city_.canFlee();
     if (!city_.performBackroomDeal()) {
         return;
     }
@@ -1024,14 +1080,30 @@ void Game::onBackroomDealClicked() {
     triggerScreenShake(4.0f, 0.20f);
     spawnStatPopups(city_.popularity - prevPop, 0, city_.personalBalance - prevPers);
     updateMusicForState();
-    checkAndTriggerImmediateEnding();
+    if (!checkAndTriggerImmediateEnding()) {
+        if (!couldFleeBefore && city_.canFlee()) {
+            showDeskToast("FLIGHT READY",
+                          "$120k stashed! Click Flee Country below or Personal Cash above.",
+                          true, 4.5f);
+        } else if (!newsCache_.empty() && newsCache_.front().eventId < 0 && newsCache_.front().eventId != -99) {
+            string rumorLine = newsCache_.front().headline;
+            const string prefix = "[INVESTIGATIVE DESK] ";
+            if (rumorLine.starts_with(prefix)) {
+                rumorLine = rumorLine.substr(prefix.size());
+            }
+            showDeskToast("BREAKING RUMOR", rumorLine, true, 4.0f);
+        } else {
+            showDeskToast("BACKROOM DEAL", "+$12,000 moved quietly into your personal account.", false, 3.2f);
+        }
+    }
 }
 
 // Runs end-of-month taxes and upkeep, checks for bankruptcy/election, and shows the summary popup.
 void Game::onAdvanceMonthClicked() {
-    const int completedMonth = city_.currentMonth;
-    const int prevPop = city_.popularity;
-    const int prevRes = city_.cityReserves;
+    const int completedMonth   = city_.currentMonth;
+    const int prevPop          = city_.popularity;
+    const int prevRes          = city_.cityReserves;
+    const bool couldBondBefore = city_.canIssueEmergencyBond();
     const MonthlyStatement stmt = city_.advanceMonth();
 
     // Record the chart point before checking endings so the graph includes the final month.
@@ -1055,6 +1127,10 @@ void Game::onAdvanceMonthClicked() {
 
     spawnStatPopups(city_.popularity - prevPop, city_.cityReserves - prevRes, 0);
     updateMusicForState();
+    toastTimer_ = 0.0f;
+    if (!couldBondBefore && city_.canIssueEmergencyBond()) {
+        showDeskToast("BOND UNLOCKED", "Treasury dropped below $20k. Emergency Bond ready below or in Orders (O).", true, 4.5f);
+    }
     statementModal_ = stmt;
     audio_.playSfx("page_flip");
 }
@@ -1084,7 +1160,9 @@ void Game::onEmergencyBondClicked() {
     spawnStatPopups(city_.popularity - prevPop, city_.cityReserves - prevRes, 0);
     triggerScreenShake(4.0f, 0.22f);
     updateMusicForState();
-    checkAndTriggerImmediateEnding();
+    if (!checkAndTriggerImmediateEnding()) {
+        showDeskToast("HOT OFF THE PRESS", bondLog.newsHeadline, true, 3.6f);
+    }
 }
 
 // Records the final chart point and triggers either escape or airport arrest.

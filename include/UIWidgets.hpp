@@ -50,6 +50,11 @@ namespace UIWidgets {
         return sf::String::fromUtf8(s.begin(), s.end());
     }
 
+    // Creates an sf::Text rasterized at 2x font size scaled down by 0.5x so text stays
+    // razor-sharp in 1080p/1440p fullscreen while keeping 1280x720 virtual coordinates.
+    sf::Text makeCrispText(const sf::Font& font, const std::string& str,
+                           unsigned int size, sf::Color color = sf::Color::White);
+
     // Text layout and SFML drawing helpers
     std::string wrapText(const std::string& s, const sf::Font& f, unsigned size, float maxWidth);
     void fitTextToWidth(sf::Text& text, float maxWidth, unsigned int minSize = 10);

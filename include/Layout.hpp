@@ -32,17 +32,21 @@ namespace Layout {
 
     // Top Editorial Noir HUD ribbon (seamless walnut strip with hairline dividers)
     constexpr sf::FloatRect HUD_BAR({0.0f, 0.0f}, {1280.0f, 60.0f});
-    constexpr sf::FloatRect HUD_APPROVAL_BOX({276.0f, 6.0f}, {276.0f, 48.0f});
-    constexpr sf::FloatRect HUD_APPROVAL_BAR({324.0f, 36.0f}, {214.0f, 12.0f});
-    constexpr sf::FloatRect HUD_TREASURY_BOX({566.0f, 6.0f}, {296.0f, 48.0f});
-    constexpr sf::FloatRect HUD_PERSONAL_BOX({876.0f, 6.0f}, {188.0f, 48.0f});
-    constexpr sf::FloatRect BTN_HUB_HELP({1080.0f, 12.0f}, {38.0f, 36.0f});
-    constexpr sf::FloatRect BTN_HUB_MUTE({1124.0f, 12.0f}, {62.0f, 36.0f});
-    constexpr sf::FloatRect BTN_HUB_MENU({1192.0f, 12.0f}, {72.0f, 36.0f});
+    constexpr sf::FloatRect HUD_APPROVAL_BOX({260.0f, 6.0f}, {264.0f, 48.0f});
+    constexpr sf::FloatRect HUD_APPROVAL_BAR({306.0f, 36.0f}, {204.0f, 12.0f});
+    constexpr sf::FloatRect HUD_TREASURY_BOX({536.0f, 6.0f}, {284.0f, 48.0f});
+    constexpr sf::FloatRect HUD_PERSONAL_BOX({832.0f, 6.0f}, {182.0f, 48.0f});
+    constexpr sf::FloatRect BTN_HUB_HELP({1028.0f, 12.0f}, {36.0f, 36.0f});
+    constexpr sf::FloatRect BTN_HUB_MUTE({1070.0f, 12.0f}, {60.0f, 36.0f});
+    constexpr sf::FloatRect BTN_HUB_FULLSCREEN({1136.0f, 12.0f}, {56.0f, 36.0f});
+    constexpr sf::FloatRect BTN_HUB_MENU({1198.0f, 12.0f}, {66.0f, 36.0f});
 
-    // Tactile Brass Tax Regulator prop directly on the mahogany desk (center-left)
-    constexpr sf::FloatRect DESK_TAX_PROP({378.0f, 444.0f}, {214.0f, 140.0f});
-    constexpr sf::FloatRect DESK_TAX_PLATE({370.0f, 588.0f}, {230.0f, 28.0f});
+    // Tactile Brass Tax Regulator prop on the mahogany desk (compact so Phone & Newspaper lead)
+    constexpr sf::FloatRect DESK_TAX_PROP({396.0f, 460.0f}, {188.0f, 124.0f});
+    constexpr sf::FloatRect DESK_TAX_PLATE({384.0f, 588.0f}, {212.0f, 28.0f});
+
+    // Brief "Hot Off the Press" headline & unlock toast strip below the floating HUD popups
+    constexpr sf::FloatRect DESK_TOAST({250.0f, 114.0f}, {780.0f, 38.0f});
 
     // Bottom desk lip action bar (End Month centered; Bond & Flee appear only when unlocked)
     constexpr sf::FloatRect BTN_BOND({68.0f, 646.0f}, {310.0f, 44.0f});
@@ -111,11 +115,13 @@ namespace Layout {
     constexpr sf::FloatRect BTN_ARCHIVES_TAB_RUNS({420.0f, 82.0f}, {214.0f, 34.0f});
     constexpr sf::FloatRect BTN_ARCHIVES_TAB_TROPHIES({646.0f, 82.0f}, {214.0f, 34.0f});
 
+    // Past Terms Career Summary strip + run rows inside Archives
+    constexpr sf::FloatRect ARCHIVES_CAREER_BAR({132.0f, 138.0f}, {1016.0f, 44.0f});
     constexpr float ARCHIVES_ROW_X       = 132.0f;
-    constexpr float ARCHIVES_ROW_START_Y = 142.0f;
+    constexpr float ARCHIVES_ROW_START_Y = 194.0f;
     constexpr float ARCHIVES_ROW_W       = 1016.0f;
-    constexpr float ARCHIVES_ROW_H       = 80.0f;
-    constexpr float ARCHIVES_ROW_STEP_Y  = 92.0f;
+    constexpr float ARCHIVES_ROW_H       = 74.0f;
+    constexpr float ARCHIVES_ROW_STEP_Y  = 84.0f;
     constexpr float ARCHIVES_DEL_BTN_X   = 1032.0f;
     constexpr float ARCHIVES_DEL_BTN_W   = 104.0f;
     constexpr float ARCHIVES_DEL_BTN_H   = 28.0f;

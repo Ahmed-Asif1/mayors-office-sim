@@ -61,6 +61,8 @@ private:
     void updateArchives();
     void syncDisplayStatsImmediate();
     void spawnStatPopups(int deltaPop, int deltaReserves, int deltaPersonal);
+    void showDeskToast(const std::string& tag, const std::string& headline,
+                       bool urgent = false, float duration = 3.2f);
     void triggerScreenShake(float magnitude, float duration);
 
     // Input handling (src/GameInput.cpp)
@@ -89,6 +91,7 @@ private:
     void renderMainMenu();
     void renderHud();
     void renderFloatingPopups();
+    void renderDeskToast();
     void renderOfficeHub();
     void renderDeskTaxRegulator();
     void renderOrdersModal();
@@ -186,6 +189,13 @@ private:
     float displayTaxNotch_ = static_cast<float>(Constants::DEFAULT_TAX_RATE_INDEX);
     std::vector<FloatingPopup> popups_;
 
+    // Brief "Hot Off the Press" headline & unlock toast displayed across the upper desk
+    std::string toastTag_;
+    std::string toastText_;
+    bool toastUrgent_ = false;
+    float toastTimer_ = 0.0f;
+    float toastDuration_ = 3.2f;
+
     float shakeTimer_ = 0.0f;
     float shakeDuration_ = 0.0f;
     float shakeMagnitude_ = 0.0f;
@@ -221,6 +231,7 @@ private:
     UIWidgets::Button btnBond_;
     UIWidgets::Button btnHubHelp_;
     UIWidgets::Button btnHubMute_;
+    UIWidgets::Button btnHubFullscreen_;
     UIWidgets::Button btnHubMenu_;
     UIWidgets::Button btnCloseStatement_;
     UIWidgets::Button btnCloseTutorial_;

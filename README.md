@@ -40,10 +40,12 @@ Every choice you sign updates the city's books, prints a front-page story, and s
 
 ### Desk Tools
 
-- **Brass Tax Regulator:** A 5-notch desktop lever right on the mahogany desk (`Very Low` to `Austerity`) that trades monthly cash against voter approval. Hovering previews the exact monthly budget impact before you click.
-- **Executive Orders Folder (`O`):** A physical manila dossier on the desk holding **Public Rally** (`-$15k` Treasury, `+6%` Approval), **Backroom Deal** (`+$12k` Personal, `-3%` Approval, `+10` hidden Heat) on a shared 3-month cooldown, plus **Emergency Bond** (`Treasury < $20,000`) and **Midnight Charter** (`Personal >= $120,000`) once unlocked.
+- **Brass Tax Regulator:** A 5-notch desktop lever right on the mahogany desk (`Very Low` to `Austerity`) that trades monthly cash against voter approval. Hovering previews the exact monthly budget impact before you click, and its nameplate highlights once calls finish.
+- **Executive Orders Folder (`O`):** A physical manila dossier on the desk holding **Public Rally** (`-$15k` Treasury, `+6%` Approval), **Backroom Deal** (`+$12k` Personal, `-3%` Approval, `+10` hidden Heat) on a shared 3-month cooldown, plus **Emergency Bond** (`Treasury < $20,000`) and **Midnight Charter** (`Personal >= $120,000`) once unlocked. Once you stash `$120k`, clicking **Personal (Flee!)** in the HUD also jumps straight to your escape options.
+- **Hot Off the Press Desk Toasts & Contextual Endings:** After every call or order, a brief newsprint strip flashes your headline (or unlock alert for `$120k` Flight / Emergency Bond) across the upper desk, and ending epilogues adapt to what else happened during your term (such as mob ties or stashed flight cash during a federal raid).
+- **Borderless Fullscreen & 2x Crisp Text:** Press `F11` or click `Full` in the top HUD to switch cleanly into native borderless fullscreen with 2x supersampled fonts that stay sharp on 1080p and 1440p monitors.
 - **Blind Mode (`H`):** Hides inline stat previews during phone calls if you want to decide purely from the dialogue.
-- **3 Save Slots, Past Terms Archive & 8-Ending Trophy Gallery:** Auto-saves after every decision, order, and month across `Slot 1-3`. Inside **Archives**, switch between **Past Terms** and the **Trophies (X/8)** shelf to inspect unlocked front-page endings or read hints for locked ones.
+- **3 Save Slots, Past Terms Career Ledger & 8-Ending Trophy Gallery:** Auto-saves after every decision, order, and month across `Slot 1-3`. Inside **Archives**, view your career summary strip and verdict-stamped **Past Terms**, or switch to **Trophies (X/8)** to open unlocked front pages and click locked trophies for classified hint dossiers.
 
 ---
 
@@ -66,7 +68,7 @@ Every choice you sign updates the city's books, prints a front-page story, and s
 
 | Where | Input | Action |
 | :--- | :--- | :--- |
-| **Anywhere** | `F11` or `Alt+Enter` | Toggle fullscreen (16:9 letterboxed) |
+| **Anywhere** | `F11`, `Alt+Enter`, or HUD `Full` | Toggle borderless fullscreen (16:9 letterboxed, 2x crisp text) |
 | **Gameplay** | `M` or click `Mute` in HUD | Mute / unmute music and sound effects |
 | **Office Desk** | `P` / `C` or click Phone | Answer the next call |
 | **Office Desk** | `Left` / `Right` (`[` / `]`) or click Tax Regulator | Slide the 5-notch brass tax lever |

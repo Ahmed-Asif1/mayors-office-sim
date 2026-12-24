@@ -355,9 +355,21 @@ void Game::handleOfficeHubClick(sf::Vector2f mousePos) {
         return;
     }
 
+    if (btnHubFullscreen_.contains(mousePos)) {
+        toggleFullscreen();
+        return;
+    }
+
     if (btnHubMenu_.contains(mousePos)) {
         db_.saveGame(city_);
         returnToMainMenu();
+        return;
+    }
+
+    // Once $120k is stashed, clicking Personal Cash in the HUD opens Orders directly for flight.
+    if (city_.canFlee() && Layout::HUD_PERSONAL_BOX.contains(mousePos)) {
+        audio_.playSfx("page_flip");
+        showOrdersModal_ = true;
         return;
     }
 
@@ -530,11 +542,8 @@ void Game::handleArchivesClick(sf::Vector2f mousePos) {
     if (showTrophyTab_) {
         for (size_t i = 0; i < 8; ++i) {
             if (trophyCardBounds_[i].contains(mousePos)) {
-                const EndingType endingType = ALL_ENDINGS[i];
-                if (unlockedEndingsCache_.contains(endingInfo(endingType).code)) {
-                    audio_.playSfx("page_flip");
-                    inspectedTrophy_ = endingType;
-                }
+                audio_.playSfx("page_flip");
+                inspectedTrophy_ = ALL_ENDINGS[i];
                 return;
             }
         }

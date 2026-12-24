@@ -205,51 +205,60 @@ void Game::renderHud() {
 
     // 1. Month & Mayor Identity
     const int shownMonth = min(city_.currentMonth, Constants::MAX_MONTHS);
-    drawText(window_, toUpperAscii(monthName(city_.currentMonth)), uiBold, 15, COLOR_GOLD_TEXT, 20.0f, 10.0f, 150.0f);
+    drawText(window_, toUpperAscii(monthName(city_.currentMonth)), uiBold, 15, COLOR_GOLD_TEXT, 18.0f, 10.0f, 144.0f);
     drawRightText(window_, "Mo " + to_string(shownMonth) + "/" + to_string(Constants::MAX_MONTHS),
-                  uiFont, 12, labelCol, 256.0f, 12.0f);
-    drawText(window_, formatMayorTitle(city_.mayorName), uiFont, 13, COLOR_LIGHT_TEXT, 20.0f, 34.0f, 178.0f);
-    drawRightText(window_, "Slot " + to_string(city_.slotId), uiFont, 11, sf::Color(156, 146, 128, 255), 256.0f, 36.0f);
-    drawVerticalRule(window_, 268.0f, 12.0f, 36.0f, 1.0f, divCol);
+                  uiFont, 12, labelCol, 244.0f, 12.0f);
+    drawText(window_, formatMayorTitle(city_.mayorName), uiFont, 13, COLOR_LIGHT_TEXT, 18.0f, 34.0f, 166.0f);
+    drawRightText(window_, "Slot " + to_string(city_.slotId), uiFont, 11, sf::Color(156, 146, 128, 255), 244.0f, 36.0f);
+    drawVerticalRule(window_, 254.0f, 12.0f, 36.0f, 1.0f, divCol);
 
     // 2. Public Approval with subtle 55% re-election goal tick
-    drawFittedSprite(window_, assets_.getTexture("icon_approval"), sf::FloatRect({282.0f, 13.0f}, {32.0f, 32.0f}), 0.0f);
+    drawFittedSprite(window_, assets_.getTexture("icon_approval"), sf::FloatRect({266.0f, 13.0f}, {32.0f, 32.0f}), 0.0f);
     const int shownPop = static_cast<int>(round(displayApproval_));
     const sf::Color appCol = city_.popularity >= Constants::POPULARITY_REELECTION_MIN ? COLOR_HUD_GREEN
                            : (city_.popularity >= 30 ? COLOR_HUD_AMBER : COLOR_HUD_RED);
-    drawText(window_, "Approval", uiFont, 12, labelCol, 324.0f, 11.0f);
-    drawRightText(window_, to_string(shownPop) + "%", uiBold, 16, appCol, 538.0f, 9.0f);
+    drawText(window_, "Approval", uiFont, 12, labelCol, 306.0f, 11.0f);
+    drawRightText(window_, to_string(shownPop) + "%", uiBold, 16, appCol, 510.0f, 9.0f);
     StatBar(Layout::HUD_APPROVAL_BAR, "", displayApproval_,
             static_cast<float>(Constants::MAX_POPULARITY),
             static_cast<float>(Constants::POPULARITY_REELECTION_MIN))
         .draw(window_, uiFont);
-    drawVerticalRule(window_, 556.0f, 12.0f, 36.0f, 1.0f, divCol);
+    drawVerticalRule(window_, 528.0f, 12.0f, 36.0f, 1.0f, divCol);
 
     // 3. City Treasury + Monthly Net Forecast
-    drawFittedSprite(window_, assets_.getTexture("icon_treasury"), sf::FloatRect({570.0f, 13.0f}, {32.0f, 32.0f}), 0.0f);
+    drawFittedSprite(window_, assets_.getTexture("icon_treasury"), sf::FloatRect({542.0f, 13.0f}, {32.0f, 32.0f}), 0.0f);
     const int shownRes = static_cast<int>(round(displayTreasury_));
     const int netMo = city_.getMonthlyNetBudget();
-    drawText(window_, "Treasury", uiFont, 12, labelCol, 612.0f, 11.0f);
+    drawText(window_, "Treasury", uiFont, 12, labelCol, 582.0f, 11.0f);
     drawRightText(window_, formatShortCurrencyDelta(netMo) + "/mo", uiBold, 12,
-                  netMo >= 0 ? COLOR_HUD_GREEN : COLOR_HUD_RED, 852.0f, 12.0f);
+                  netMo >= 0 ? COLOR_HUD_GREEN : COLOR_HUD_RED, 810.0f, 12.0f);
     drawText(window_, formatCurrency(shownRes), uiBold, 18,
              city_.cityReserves > Constants::CRISIS_TREASURY_THRESHOLD ? sf::Color(246, 240, 226, 255) : COLOR_HUD_RED,
-             612.0f, 30.0f, 240.0f);
-    drawVerticalRule(window_, 866.0f, 12.0f, 36.0f, 1.0f, divCol);
+             582.0f, 30.0f, 228.0f);
+    drawVerticalRule(window_, 824.0f, 12.0f, 36.0f, 1.0f, divCol);
 
-    // 4. Personal Cash (stays understated until it reaches the flight threshold)
-    drawFittedSprite(window_, assets_.getTexture("icon_personal"), sf::FloatRect({878.0f, 13.0f}, {32.0f, 32.0f}), 0.0f);
+    // 4. Personal Cash (clickable shortcut to Orders/Escape once $120k is reached)
+    const bool modalOpen = showTutorial_ || statementModal_.has_value() || showOrdersModal_;
+    const bool personalHovered = city_.canFlee() && !modalOpen && Layout::HUD_PERSONAL_BOX.contains(mouseWorldPos_);
+    if (city_.canFlee()) {
+        drawPanel(window_, Layout::HUD_PERSONAL_BOX,
+                  personalHovered ? sf::Color(58, 42, 22, 255) : sf::Color(36, 27, 16, 210),
+                  personalHovered ? sf::Color(246, 214, 118, 255) : COLOR_GOLD_EDGE,
+                  personalHovered ? 1.5f : 1.0f);
+    }
+    drawFittedSprite(window_, assets_.getTexture("icon_personal"), sf::FloatRect({838.0f, 13.0f}, {32.0f, 32.0f}), 0.0f);
     const int shownPers = static_cast<int>(round(displayPersonal_));
-    drawText(window_, city_.canFlee() ? "Personal (Ready)" : "Personal",
-             uiFont, 12, city_.canFlee() ? COLOR_HUD_AMBER : labelCol, 918.0f, 11.0f, 144.0f);
+    drawText(window_, city_.canFlee() ? "Personal (Flee!)" : "Personal",
+             uiFont, 12, city_.canFlee() ? COLOR_HUD_AMBER : labelCol, 876.0f, 11.0f, 132.0f);
     drawText(window_, formatCurrency(shownPers), uiBold, 18,
              city_.canFlee() ? sf::Color(248, 214, 104, 255) : sf::Color(246, 240, 226, 255),
-             918.0f, 30.0f, 144.0f);
-    drawVerticalRule(window_, 1070.0f, 12.0f, 36.0f, 1.0f, divCol);
+             876.0f, 30.0f, 132.0f);
+    drawVerticalRule(window_, 1018.0f, 12.0f, 36.0f, 1.0f, divCol);
 
     // Utility controls integrated right into the top ribbon
     btnHubHelp_.draw(window_, uiBold, 16);
     btnHubMute_.draw(window_, uiBold, 12);
+    btnHubFullscreen_.draw(window_, uiBold, 12);
     btnHubMenu_.draw(window_, uiBold, 13);
 
     renderFloatingPopups();
@@ -269,9 +278,10 @@ void Game::renderFloatingPopups() {
         const float fadeOut = (t < 0.7f) ? 1.0f : (1.0f - (t - 0.7f) / 0.3f);
         const uint8_t alpha = static_cast<uint8_t>(clamp(fadeIn * fadeOut * 255.0f, 0.0f, 255.0f));
 
-        sf::Text txt(uiBold, toSfString(p.text), 14);
+        sf::Text txt = makeCrispText(uiBold, p.text, 14, sf::Color(p.color.r, p.color.g, p.color.b, alpha));
         const sf::FloatRect tb = txt.getLocalBounds();
-        const float boxW = tb.size.x + 38.0f;
+        const sf::Vector2f sc  = txt.getScale();
+        const float boxW = tb.size.x * sc.x + 38.0f;
         const float boxH = 26.0f;
         const sf::FloatRect box({round(p.x - boxW * 0.5f), yPos}, {round(boxW), boxH});
 
@@ -282,20 +292,59 @@ void Game::renderFloatingPopups() {
         sf::Sprite icon(assets_.getTexture(p.iconKey));
         const sf::Vector2u isz = assets_.getTexture(p.iconKey).getSize();
         if (isz.x > 0 && isz.y > 0) {
-            const float sc = 16.0f / static_cast<float>(max(isz.x, isz.y));
-            icon.setScale({sc, sc});
+            const float scIcon = 16.0f / static_cast<float>(max(isz.x, isz.y));
+            icon.setScale({scIcon, scIcon});
             icon.setPosition({box.position.x + 7.0f, box.position.y + 5.0f});
             icon.setColor(sf::Color(255, 255, 255, alpha));
             window_.draw(icon);
         }
 
-        txt.setFillColor(sf::Color(p.color.r, p.color.g, p.color.b, alpha));
         txt.setPosition({
             round(box.position.x + 28.0f),
-            round(box.position.y + (boxH - tb.size.y) * 0.5f - tb.position.y)
+            round(box.position.y + (boxH - tb.size.y * sc.y) * 0.5f - tb.position.y * sc.y)
         });
         window_.draw(txt);
     }
+}
+
+// Draws a brief archival newsprint strip across the upper desk right after a choice or unlock.
+void Game::renderDeskToast() {
+    if (toastTimer_ <= 0.0f || toastText_.empty() ||
+        showTutorial_ || statementModal_ || showOrdersModal_) {
+        return;
+    }
+
+    const sf::Font& uiBold    = assets_.getUiBoldFont();
+    const sf::Font& serifBold = assets_.getSerifBoldFont();
+
+    const float elapsed = toastDuration_ - toastTimer_;
+    const float fadeIn  = clamp(elapsed / 0.16f, 0.0f, 1.0f);
+    const float fadeOut = clamp(toastTimer_ / 0.45f, 0.0f, 1.0f);
+    const float alphaF  = min(fadeIn, fadeOut);
+    const uint8_t a     = static_cast<uint8_t>(clamp(alphaF * 255.0f, 0.0f, 255.0f));
+    const float slideY  = round((1.0f - fadeIn) * -8.0f);
+
+    sf::FloatRect bar = Layout::DESK_TOAST;
+    bar.position.y += slideY;
+
+    const sf::Color bgCol  = toastUrgent_ ? sf::Color(246, 232, 214, a) : sf::Color(242, 234, 214, a);
+    const sf::Color edgeCol = toastUrgent_ ? sf::Color(156, 30, 26, a)  : sf::Color(148, 118, 66, a);
+    drawPanel(window_, bar, bgCol, edgeCol, toastUrgent_ ? 2.0f : 1.5f);
+
+    // Left ink/crimson tag badge
+    const float tagW = 148.0f;
+    const sf::FloatRect tagRect({bar.position.x + 6.0f, bar.position.y + 6.0f}, {tagW, bar.size.y - 12.0f});
+    drawPanel(window_, tagRect,
+              toastUrgent_ ? sf::Color(148, 30, 26, a) : sf::Color(36, 28, 22, a),
+              sf::Color::Transparent, 0.0f);
+    drawCenteredText(window_, toastTag_, uiBold, 11, sf::Color(250, 244, 230, a),
+                     tagRect.position.x + tagW * 0.5f, tagRect.position.y + 7.0f, tagW - 10.0f);
+
+    // Headline text beside the tag
+    const float textX = tagRect.position.x + tagW + 14.0f;
+    const float textW = bar.size.x - tagW - 34.0f;
+    const sf::Color inkCol = toastUrgent_ ? sf::Color(138, 26, 22, a) : sf::Color(24, 18, 14, a);
+    drawText(window_, toastText_, serifBold, 14, inkCol, textX, bar.position.y + 11.0f, textW);
 }
 
 // Draws the tactile 1950s Brass Tax Regulator prop directly on the mahogany desk,
@@ -367,7 +416,8 @@ void Game::renderDeskTaxRegulator() {
     drawPanel(window_, sf::FloatRect({knobPos.x - 8.0f, knobPos.y - 14.0f}, {16.0f, 9.0f}),
               COLOR_RED, sf::Color(248, 220, 140, 255), 1.5f);
 
-    // Compact brass nameplate directly under the regulator showing the active tax rate
+    // Compact brass nameplate directly under the regulator (gently highlights once calls finish)
+    const bool readyToReviewTax = !blocked && !hasPendingCalls();
     const int shownIdx = hovered ? hoveredNotch : city_.taxRateIndex;
     const int shownPopDelta = Constants::TAX_POPULARITY_DELTAS[shownIdx];
     const string popStr = (shownPopDelta > 0 ? "+" : "") + to_string(shownPopDelta) + "%";
@@ -375,8 +425,11 @@ void Game::renderDeskTaxRegulator() {
 
     drawPanel(window_, Layout::DESK_TAX_PLATE,
               hovered ? sf::Color(54, 40, 28, 255) : sf::Color(24, 18, 14, 245),
-              hovered ? sf::Color(228, 188, 96, 255) : COLOR_BRONZE, hovered ? 1.8f : 1.2f);
-    drawCenteredText(window_, plateLabel, uiBold, 13, hovered ? COLOR_GOLD_TEXT : COLOR_LIGHT_TEXT,
+              hovered ? sf::Color(228, 188, 96, 255)
+                      : (readyToReviewTax ? COLOR_GOLD_EDGE : COLOR_BRONZE),
+              hovered ? 1.8f : (readyToReviewTax ? 1.5f : 1.2f));
+    drawCenteredText(window_, plateLabel, uiBold, 13,
+                     (hovered || readyToReviewTax) ? COLOR_GOLD_TEXT : COLOR_LIGHT_TEXT,
                      Layout::DESK_TAX_PLATE.position.x + Layout::DESK_TAX_PLATE.size.x * 0.5f,
                      Layout::DESK_TAX_PLATE.position.y + 6.0f, Layout::DESK_TAX_PLATE.size.x - 14.0f);
 
@@ -434,6 +487,8 @@ void Game::renderOfficeHub() {
     if (city_.canFlee()) {
         btnFlee_.draw(window_, uiBold, 13);
     }
+
+    renderDeskToast();
 
     if (showOrdersModal_) {
         renderOrdersModal();
@@ -756,17 +811,19 @@ void Game::renderEventDialogue() {
 
     drawRule(window_, memoL, memo.position.y + 44.0f, memoW, 1.5f, sf::Color(158, 140, 112, 255));
 
-    // Editorial blockquote with left accent rule
+    // Editorial blockquote with left accent rule (2x supersampled for razor-sharp fullscreen text)
     const float quoteX = memoL + 16.0f;
     const float quoteY = memo.position.y + 62.0f;
-    sf::Text fullProbe(serifFont, wrappedDialogueText_, 23);
+    sf::Text fullProbe(serifFont, wrappedDialogueText_, 46);
+    fullProbe.setScale({0.5f, 0.5f});
     fullProbe.setLineSpacing(1.38f);
-    const float accentH = clamp(fullProbe.getLocalBounds().size.y + 10.0f, 36.0f, 140.0f);
+    const float accentH = clamp(fullProbe.getLocalBounds().size.y * 0.5f + 10.0f, 36.0f, 140.0f);
     drawVerticalRule(window_, memoL, quoteY + 2.0f, accentH, 3.0f,
                      currentEvent_->isUrgent ? COLOR_RED : COLOR_GOLD_EDGE);
 
     const size_t visibleChars = min(wrappedDialogueText_.getSize(), static_cast<size_t>(typewriterChars_));
-    sf::Text quoteText(serifFont, wrappedDialogueText_.substring(0, visibleChars), 23);
+    sf::Text quoteText(serifFont, wrappedDialogueText_.substring(0, visibleChars), 46);
+    quoteText.setScale({0.5f, 0.5f});
     quoteText.setFillColor(COLOR_INK);
     quoteText.setLineSpacing(1.38f);
     quoteText.setPosition({quoteX, quoteY});

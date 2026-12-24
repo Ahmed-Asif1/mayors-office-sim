@@ -13,23 +13,34 @@ using namespace std;
 
 namespace UIWidgets {
 
-// Measures how wide a string will be in pixels for a given font and size.
+// Creates an sf::Text rasterized at 2x font size scaled down by 0.5x so text stays
+// razor-sharp in 1080p/1440p fullscreen while keeping 1280x720 virtual coordinates.
+sf::Text makeCrispText(const sf::Font& font, const string& str,
+                       unsigned int size, sf::Color color) {
+    sf::Text text(font, toSfString(str), size * 2);
+    text.setScale({0.5f, 0.5f});
+    text.setFillColor(color);
+    return text;
+}
+
+// Measures how wide a string will be in virtual 1280x720 pixels for a given font and size.
 static float measureTextWidth(const string& str, const sf::Font& font, unsigned int size) {
     if (str.empty()) {
         return 0.0f;
     }
-    sf::Text probe(font, toSfString(str), size);
+    const sf::Text probe = makeCrispText(font, str, size);
     const sf::FloatRect b = probe.getLocalBounds();
-    return b.size.x + b.position.x;
+    return (b.size.x + b.position.x) * probe.getScale().x;
 }
 
-// Centers the text in the box. We subtract the bounds offset because SFML text
-// does not start at (0, 0) relative to its position.
+// Centers the text in the box. We subtract the scaled bounds offset because SFML text
+// does not start at (0, 0) relative to its position, and crisp text uses a 0.5x scale.
 static void centerTextInRect(sf::Text& text, sf::FloatRect rect) {
-    const sf::FloatRect textBounds = text.getLocalBounds();
+    const sf::FloatRect tb = text.getLocalBounds();
+    const sf::Vector2f sc  = text.getScale();
     text.setPosition({
-        round(rect.position.x + (rect.size.x - textBounds.size.x) * 0.5f - textBounds.position.x),
-        round(rect.position.y + (rect.size.y - textBounds.size.y) * 0.5f - textBounds.position.y)
+        round(rect.position.x + (rect.size.x - tb.size.x * sc.x) * 0.5f - tb.position.x * sc.x),
+        round(rect.position.y + (rect.size.y - tb.size.y * sc.y) * 0.5f - tb.position.y * sc.y)
     });
 }
 
@@ -180,14 +191,17 @@ void fitTextToWidth(sf::Text& text, float maxWidth, unsigned int minSize) {
     if (maxWidth <= 0.0f) {
         return;
     }
+    const float sx = text.getScale().x;
+    const unsigned int step = (sx < 0.75f) ? 2u : 1u;
+    const unsigned int scaledMin = (sx < 0.75f) ? (minSize * 2u) : minSize;
     auto currentWidth = [&]() {
         const sf::FloatRect b = text.getLocalBounds();
-        return b.size.x + b.position.x;
+        return (b.size.x + b.position.x) * sx;
     };
 
     unsigned int size = text.getCharacterSize();
-    while (size > minSize && currentWidth() > maxWidth) {
-        --size;
+    while (size > scaledMin && currentWidth() > maxWidth) {
+        size = (size > step) ? (size - step) : scaledMin;
         text.setCharacterSize(size);
     }
 
@@ -203,8 +217,7 @@ void fitTextToWidth(sf::Text& text, float maxWidth, unsigned int minSize) {
 void drawText(sf::RenderTarget& target, const string& str,
               const sf::Font& font, unsigned int size, sf::Color color,
               float x, float y, float maxWidth) {
-    sf::Text text(font, toSfString(str), size);
-    text.setFillColor(color);
+    sf::Text text = makeCrispText(font, str, size, color);
     if (maxWidth > 0.0f) {
         fitTextToWidth(text, maxWidth, 10);
     }
@@ -215,8 +228,7 @@ void drawText(sf::RenderTarget& target, const string& str,
 void drawWrappedText(sf::RenderTarget& target, const string& str,
                      const sf::Font& font, unsigned int size, sf::Color color,
                      float x, float y, float maxWidth, float lineSpacing) {
-    sf::Text text(font, toSfString(wrapText(str, font, size, maxWidth)), size);
-    text.setFillColor(color);
+    sf::Text text = makeCrispText(font, wrapText(str, font, size, maxWidth), size, color);
     text.setLineSpacing(lineSpacing);
     text.setPosition({round(x), round(y)});
     target.draw(text);
@@ -225,14 +237,14 @@ void drawWrappedText(sf::RenderTarget& target, const string& str,
 void drawCenteredText(sf::RenderTarget& target, const string& str,
                       const sf::Font& font, unsigned int size, sf::Color color,
                       float centerX, float y, float maxWidth) {
-    sf::Text text(font, toSfString(str), size);
-    text.setFillColor(color);
+    sf::Text text = makeCrispText(font, str, size, color);
     if (maxWidth > 0.0f) {
         fitTextToWidth(text, maxWidth, 10);
     }
     const sf::FloatRect b = text.getLocalBounds();
+    const float sx = text.getScale().x;
     text.setPosition({
-        round(centerX - (b.size.x * 0.5f + b.position.x)),
+        round(centerX - (b.size.x * 0.5f + b.position.x) * sx),
         round(y)
     });
     target.draw(text);
@@ -242,7 +254,7 @@ void drawCenteredWrappedText(sf::RenderTarget& target, const string& str,
                              const sf::Font& font, unsigned int size, sf::Color color,
                              float centerX, float y, float maxWidth, float lineSpacing) {
     const string wrapped = wrapText(str, font, size, maxWidth);
-    const float stepY = round(font.getLineSpacing(size) * lineSpacing);
+    const float stepY = round(font.getLineSpacing(size * 2) * 0.5f * lineSpacing);
     istringstream iss(wrapped);
     string line;
     float curY = y;
@@ -257,11 +269,11 @@ void drawCenteredWrappedText(sf::RenderTarget& target, const string& str,
 void drawRightText(sf::RenderTarget& target, const string& str,
                    const sf::Font& font, unsigned int size, sf::Color color,
                    float rightX, float y) {
-    sf::Text text(font, toSfString(str), size);
-    text.setFillColor(color);
+    sf::Text text = makeCrispText(font, str, size, color);
     const sf::FloatRect b = text.getLocalBounds();
+    const float sx = text.getScale().x;
     text.setPosition({
-        round(rightX - (b.size.x + b.position.x)),
+        round(rightX - (b.size.x + b.position.x) * sx),
         round(y)
     });
     target.draw(text);
@@ -398,8 +410,7 @@ void Button::draw(sf::RenderTarget& target, const sf::Font& font, unsigned int c
     drawPanel(target, bounds, fill, outline, (hovered || isReadyAction) && enabled ? 2.0f : 1.5f);
 
     const float padX = 12.0f;
-    sf::Text text(font, toSfString(label), charSize);
-    text.setFillColor(textColor);
+    sf::Text text = makeCrispText(font, label, charSize, textColor);
     fitTextToWidth(text, bounds.size.x - padX * 2.0f, 10);
     centerTextInRect(text, bounds);
     target.draw(text);
@@ -425,15 +436,15 @@ static float drawInlineStat(sf::RenderTarget& target, AssetManager& assets,
         target.draw(spr);
     }
 
-    sf::Text txt(uiBold, toSfString(label), fontSize);
-    txt.setFillColor(textCol);
+    sf::Text txt = makeCrispText(uiBold, label, fontSize, textCol);
     const sf::FloatRect tb = txt.getLocalBounds();
+    const sf::Vector2f sc  = txt.getScale();
     txt.setPosition({
         round(x + iconSize + 5.0f),
-        round(y + (rowHeight - tb.size.y) * 0.5f - tb.position.y)
+        round(y + (rowHeight - tb.size.y * sc.y) * 0.5f - tb.position.y * sc.y)
     });
     target.draw(txt);
-    return iconSize + 5.0f + tb.size.x + tb.position.x;
+    return iconSize + 5.0f + (tb.size.x + tb.position.x) * sc.x;
 }
 
 // Draws a 1950s typed policy memo strip: numbered tab, crisp choice text,
@@ -471,9 +482,11 @@ void ChoiceCard::draw(sf::RenderTarget& target, AssetManager& assets, const City
     drawVerticalRule(target, bounds.position.x + indexColW, bounds.position.y + 1.0f,
                      bounds.size.y - 2.0f, 1.0f, borderCol);
 
-    sf::Text numTxt(uiBold, to_string(optionNumber), 19);
-    numTxt.setFillColor(hovered && enabled ? sf::Color(250, 244, 230)
-                        : (enabled ? sf::Color(52, 42, 32) : sf::Color(132, 124, 112)));
+    sf::Text numTxt = makeCrispText(
+        uiBold, to_string(optionNumber), 19,
+        hovered && enabled ? sf::Color(250, 244, 230)
+                           : (enabled ? sf::Color(52, 42, 32) : sf::Color(132, 124, 112))
+    );
     centerTextInRect(numTxt, sf::FloatRect(bounds.position, {indexColW, bounds.size.y}));
     target.draw(numTxt);
 
@@ -507,13 +520,13 @@ void ChoiceCard::draw(sf::RenderTarget& target, AssetManager& assets, const City
 
     if (hideEffects) {
         const float availW = bounds.size.x - indexColW - 36.0f - gateBlockW;
-        sf::Text titleTxt(uiBold, toSfString(choice.choiceText), compact ? 16 : 18);
-        titleTxt.setFillColor(titleInk);
+        sf::Text titleTxt = makeCrispText(uiBold, choice.choiceText, compact ? 16 : 18, titleInk);
         fitTextToWidth(titleTxt, availW, 12);
         const sf::FloatRect tb = titleTxt.getLocalBounds();
+        const float sy = titleTxt.getScale().y;
         titleTxt.setPosition({
             round(textStartX),
-            round(bounds.position.y + (bounds.size.y - tb.size.y) * 0.5f - tb.position.y)
+            round(bounds.position.y + (bounds.size.y - tb.size.y * sy) * 0.5f - tb.position.y * sy)
         });
         target.draw(titleTxt);
     } else {
@@ -578,12 +591,12 @@ void ChoiceCard::draw(sf::RenderTarget& target, AssetManager& assets, const City
             drawFittedSprite(target, assets.getTexture("icon_lock"),
                              sf::FloatRect({badgeX + 6.0f, badgeY + 4.0f}, {18.0f, 18.0f}), 0.0f);
         }
-        sf::Text gTxt(uiBold, toSfString(gateLabel), 12);
-        gTxt.setFillColor(enabled ? COLOR_INK_MUTED : COLOR_RED);
+        sf::Text gTxt = makeCrispText(uiBold, gateLabel, 12, enabled ? COLOR_INK_MUTED : COLOR_RED);
         const sf::FloatRect gb = gTxt.getLocalBounds();
+        const float sy = gTxt.getScale().y;
         gTxt.setPosition({
             round(badgeX + 10.0f + iconW),
-            round(badgeY + (badgeH - gb.size.y) * 0.5f - gb.position.y)
+            round(badgeY + (badgeH - gb.size.y * sy) * 0.5f - gb.position.y * sy)
         });
         target.draw(gTxt);
     }
@@ -614,8 +627,10 @@ void StatBar::draw(sf::RenderTarget& target, const sf::Font& font) const {
     }
 
     if (!label.empty()) {
-        sf::Text txt(font, label + ": " + to_string(static_cast<int>(round(value))) + "%", 13);
-        txt.setFillColor(sf::Color(246, 240, 226, 255));
+        sf::Text txt = makeCrispText(
+            font, label + ": " + to_string(static_cast<int>(round(value))) + "%",
+            13, sf::Color(246, 240, 226, 255)
+        );
         centerTextInRect(txt, bounds);
         target.draw(txt);
     }
@@ -669,8 +684,7 @@ void Hotspot::draw(sf::RenderTarget& target, AssetManager& assets, float pulseSe
               (glowing || hovered) ? sf::Color(228, 188, 96, 255) : COLOR_BRONZE,
               hovered ? 1.8f : 1.2f);
 
-    sf::Text capText(uiBold, toSfString(caption), 13);
-    capText.setFillColor((glowing || hovered) ? COLOR_GOLD_TEXT : COLOR_LIGHT_TEXT);
+    sf::Text capText = makeCrispText(uiBold, caption, 13, (glowing || hovered) ? COLOR_GOLD_TEXT : COLOR_LIGHT_TEXT);
     fitTextToWidth(capText, plateRect.size.x - 14.0f, 10);
     centerTextInRect(capText, plateRect);
     target.draw(capText);
@@ -687,8 +701,8 @@ void Hotspot::draw(sf::RenderTarget& target, AssetManager& assets, float pulseSe
                   urgentBadge ? sf::Color(156, 26, 22, 255) : COLOR_PAPER,
                   urgentBadge ? sf::Color(246, 214, 126, 255) : COLOR_RED, urgentBadge ? 2.0f : 1.5f);
 
-        sf::Text bText(uiBold, toSfString(badgeText), 12);
-        bText.setFillColor(urgentBadge ? sf::Color(252, 246, 232, 255) : COLOR_RED);
+        sf::Text bText = makeCrispText(uiBold, badgeText, 12,
+                                       urgentBadge ? sf::Color(252, 246, 232, 255) : COLOR_RED);
         centerTextInRect(bText, badgeRect);
         target.draw(bText);
     }

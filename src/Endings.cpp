@@ -1,7 +1,8 @@
-// Stores the short code, newspaper headline, epilogue story, photo caption, and verdict tag
-// for each of the 8 endings. Keeping all ending text here makes it easy to rewrite stories
-// without touching game logic or drawing code.
+// Stores the short code, newspaper headline, epilogue story, photo caption, verdict tag,
+// category, unlock hint, and contextual twist lines for all 8 endings.
 #include "Endings.hpp"
+
+using namespace std;
 
 const EndingInfo& endingInfo(EndingType type) {
     static const EndingInfo NONE_INFO = {
@@ -10,6 +11,7 @@ const EndingInfo& endingInfo(EndingType type) {
         "Your term at City Hall is still underway.",
         "City Hall at sunset.",
         "IN OFFICE",
+        "In Office",
         ""
     };
     static const EndingInfo BANKRUPTCY_INFO = {
@@ -19,6 +21,7 @@ const EndingInfo& endingInfo(EndingType type) {
         "The Governor sent state trustees to take the keys.",
         "Padlocks on the City Hall doors.",
         "BANKRUPT",
+        "Downfall Ending",
         "Run city reserves down to $0."
     };
     static const EndingInfo VOTED_OUT_EARLY_INFO = {
@@ -28,6 +31,7 @@ const EndingInfo& endingInfo(EndingType type) {
         "Voters threw the Mayor out months before Election Day.",
         "Pickets pack the City Hall steps.",
         "RECALLED",
+        "Downfall Ending",
         "Let public approval drop to 0%."
     };
     static const EndingInfo HOUSE_RAID_INFO = {
@@ -37,7 +41,8 @@ const EndingInfo& endingInfo(EndingType type) {
         "Agents traced the kickbacks straight to the Mayor's desk.",
         "Federal marshals lock down the lobby.",
         "INDICTED",
-        "Push hidden corruption heat past the limit."
+        "Downfall Ending",
+        "Push hidden corruption heat past the breaking point."
     };
     static const EndingInfo AIRPORT_ESCAPE_INFO = {
         "AIRPORT_ESCAPE",
@@ -46,7 +51,8 @@ const EndingInfo& endingInfo(EndingType type) {
         "Clerks opened City Hall Monday to a bare desk.",
         "A midnight charter clears the runway.",
         "ESCAPED",
-        "Stash $120k and flee before feds watch the runway."
+        "Escape Ending",
+        "Stash $120k in personal cash and flee before feds watch the runway."
     };
     static const EndingInfo CAUGHT_FLEEING_INFO = {
         "CAUGHT_FLEEING",
@@ -55,7 +61,8 @@ const EndingInfo& endingInfo(EndingType type) {
         "Patrol cars boxed in the sedan by the boarding stairs, and the judge denied bail.",
         "Patrol cars trap the Mayor's sedan.",
         "ARRESTED",
-        "Try to flee with $120k under heavy federal heat."
+        "Escape Ending",
+        "Try to flee with $120k after heavy heat puts you on a federal watchlist."
     };
     static const EndingInfo HONEST_REELECTION_INFO = {
         "HONEST_REELECTION",
@@ -64,6 +71,7 @@ const EndingInfo& endingInfo(EndingType type) {
         "Working wards turned out in force for a clean second term.",
         "Crowds cheer on Election Night.",
         "RE-ELECTED",
+        "Election Ending",
         "Finish Month 12 with 55%+ approval and a clean record."
     };
     static const EndingInfo CORRUPT_REELECTION_INFO = {
@@ -73,7 +81,8 @@ const EndingInfo& endingInfo(EndingType type) {
         "Reporters still hunt the ledgers while the Mayor pours drinks upstairs.",
         "Ward bosses toast behind closed doors.",
         "RIGGED WIN",
-        "Finish Month 12 with 55%+ approval and heavy corruption heat."
+        "Election Ending",
+        "Finish Month 12 with 55%+ approval despite heavy corruption heat."
     };
     static const EndingInfo VOTED_OUT_ELECTION_INFO = {
         "VOTED_OUT_ELECTION",
@@ -82,6 +91,7 @@ const EndingInfo& endingInfo(EndingType type) {
         "After a short concession speech, aides cleared the desk.",
         "One packed box in a dark office.",
         "DEFEATED",
+        "Election Ending",
         "Reach Election Night with under 55% approval."
     };
 
@@ -97,4 +107,96 @@ const EndingInfo& endingInfo(EndingType type) {
         case EndingType::NONE:
         default:                             return NONE_INFO;
     }
+}
+
+// Looks up an EndingType from its stored SQLite code (used to color-code Past Terms badges).
+EndingType endingTypeFromCode(const string& code) {
+    for (EndingType e : ALL_ENDINGS) {
+        if (code == endingInfo(e).code) {
+            return e;
+        }
+    }
+    return EndingType::NONE;
+}
+
+// Appends one short contextual twist to the ending story based on what else happened in the term.
+string buildContextualEpilogue(EndingType type, int popularity, int reserves,
+                               int personal, int heat,
+                               const unordered_set<string>& flags) {
+    string story = endingInfo(type).epilogue;
+    const bool mobTies = flags.contains("mob_pact") || flags.contains("mob_warehouses");
+
+    switch (type) {
+        case EndingType::BANKRUPTCY:
+            if (heat >= 60) {
+                story += " State auditors also found federal kickback trails — marshals waited by the side door.";
+            } else if (personal >= 60000) {
+                story += " Reporters noticed the city ran dry while the Mayor's private accounts swelled.";
+            }
+            break;
+
+        case EndingType::VOTED_OUT_EARLY:
+            if (heat >= 60) {
+                story += " Voters beat the federal grand jury by days; prosecutors filed charges before the desk cleared.";
+            } else if (mobTies) {
+                story += " Dockside rumors tied City Hall to Don Moretti right as the recall ballots opened.";
+            }
+            break;
+
+        case EndingType::HOUSE_RAID:
+            if (mobTies) {
+                story += " Wiretaps from Don Moretti's waterfront crew sealed the conspiracy counts.";
+            } else if (personal >= 120000) {
+                story += " Marshals froze the offshore charter account minutes before the Mayor reached the strip.";
+            } else if (popularity <= 20) {
+                story += " Crowds lined the marble steps cheering as agents walked the Mayor out.";
+            }
+            break;
+
+        case EndingType::AIRPORT_ESCAPE:
+            if (mobTies || flags.contains("casino_approved")) {
+                story += " Back home, reporters traced the offshore wire straight to waterfront and casino kickbacks.";
+            } else if (reserves <= 30000) {
+                story += " City Hall was left nearly broke while the charter crossed the coast.";
+            }
+            break;
+
+        case EndingType::CAUGHT_FLEEING:
+            if (mobTies) {
+                story += " Don Moretti's port brokers cut deals with prosecutors before sunrise.";
+            } else if (popularity <= 25) {
+                story += " Angry taxpayers packed the courthouse steps as bail was denied.";
+            }
+            break;
+
+        case EndingType::HONEST_REELECTION:
+            if (flags.contains("open_press") || flags.contains("union_ally")) {
+                story += " Open ledgers and loyal union halls turned Election Night into a landmark sweep.";
+            } else if (reserves >= 150000) {
+                story += " Bond raters praised the strong city surplus heading into Term Two.";
+            }
+            break;
+
+        case EndingType::CORRUPT_REELECTION:
+            if (heat >= 65) {
+                story += " Federal prosecutors watched the victory speech from across the street, sharpening subpoenas.";
+            } else if (mobTies) {
+                story += " Don Moretti's crews toasted from the riverfront, expecting four more quiet years.";
+            }
+            break;
+
+        case EndingType::VOTED_OUT_ELECTION:
+            if (heat >= 45) {
+                story += " Losing the vote was only the start; the incoming Mayor promised to hand the ledgers to federal agents.";
+            } else if (personal >= 80000) {
+                story += " Even in defeat, the Mayor walked out with a heavy private bank account.";
+            }
+            break;
+
+        case EndingType::NONE:
+        default:
+            break;
+    }
+
+    return story;
 }
