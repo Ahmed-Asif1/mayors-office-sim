@@ -14,7 +14,7 @@ class AudioManager {
 public:
     AudioManager();
 
-    void playMusic(const std::string& file);
+    void playMusic(const std::string& file, float fadeOutDuration = 0.55f);
     void update(float dt);
     void playSfx(const std::string& key, float volumeScale = 1.0f);
     void stopAllSfx();
@@ -45,6 +45,7 @@ private:
     std::string pendingMusicPath_;
 
     FadeState fadeState_ = FadeState::STEADY;
+    float fadeOutDuration_ = 0.55f;
     float musicVolume_   = Constants::MUSIC_VOLUME;
     float currentVolume_ = 0.0f;
     float sfxVolume_     = Constants::SFX_VOLUME;

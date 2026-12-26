@@ -57,12 +57,17 @@ private:
     void update(float dt);
     void updateMainMenu();
     void updateOfficeHub();
+    void updateOfficeModals();
+    void updateOfficeDeskProps();
     void updateDialogue(float dt);
     void updateArchives();
+    void updateMouseCursor();
+    bool isOfficeCursorHand() const;
+    bool isArchivesCursorHand() const;
     void syncDisplayStatsImmediate();
     void spawnStatPopups(int deltaPop, int deltaReserves, int deltaPersonal);
     void showDeskToast(const std::string& tag, const std::string& headline,
-                       bool urgent = false, float duration = 3.2f);
+                       bool urgent = false, float duration = Constants::DESK_TOAST_SECONDS);
     void triggerScreenShake(float magnitude, float duration);
 
     // Input handling (src/GameInput.cpp)
@@ -93,16 +98,23 @@ private:
     void renderFloatingPopups();
     void renderDeskToast();
     void renderOfficeHub();
+    void renderHudTooltips();
     void renderDeskTaxRegulator();
     void renderOrdersModal();
     void renderMonthlyStatementModal();
     void renderTutorialModal();
     void renderEventDialogue();
+    void renderDialogueUrgentBar();
+    void renderDialogueCallerPanel();
+    void renderDialogueMemoSheet();
+    void renderChoiceStampOverlay();
     void renderStatusBanner();
 
     // Overlay screen drawing (src/GameRenderOverlays.cpp)
     void renderNewspaperView();
     void renderEndingScreen();
+    void renderEndingHeadlines();
+    void renderEndingAuditPanel();
     void renderEndingChart(sf::FloatRect chartRect);
     void renderArchivesView();
     void renderTrophyGallery();
@@ -112,7 +124,7 @@ private:
     void refreshSlotSummaries();
     void refreshNextCallUrgency();
     void openNewspaper();
-    void openArchives();
+    void openArchives(bool startOnTrophies = false);
     void returnToMainMenu();
     void startNewTerm();
     void continueTerm();
@@ -164,12 +176,20 @@ private:
     bool nextCallIsUrgent_ = false;
     EndingType ending_ = EndingType::NONE;
     int endingMonthsSurvived_ = 0;
+    bool newTrophyUnlocked_ = false;
 
     // Save slot picker (Saves 1-3)
     int selectedSlotId_ = 1;
     bool confirmOverwriteMenu_ = false;
+    bool confirmClearArchives_ = false;
     std::array<SaveSlotSummary, 3> slotSummaries_;
     std::array<sf::FloatRect, 3> slotCardBounds_;
+
+    // Native OS cursors kept alive for the lifetime of the window
+    std::optional<sf::Cursor> cursorArrow_;
+    std::optional<sf::Cursor> cursorHand_;
+    std::optional<sf::Cursor> cursorText_;
+    sf::Cursor::Type currentCursorType_ = sf::Cursor::Type::Arrow;
 
     // Animation timers, HUD smoothing, floating popups, screen shake, and dialogue pacing
     sf::Clock animClock_;
@@ -194,7 +214,7 @@ private:
     std::string toastText_;
     bool toastUrgent_ = false;
     float toastTimer_ = 0.0f;
-    float toastDuration_ = 3.2f;
+    float toastDuration_ = Constants::DESK_TOAST_SECONDS;
 
     float shakeTimer_ = 0.0f;
     float shakeDuration_ = 0.0f;
@@ -203,9 +223,11 @@ private:
     float dialogueOpenTimer_ = 0.0f;
     sf::String wrappedDialogueText_;
     float typewriterChars_ = 0.0f;
-    size_t lastTypewriterTickChar_ = 0; // Tracks when to play the next soft typewriter key tap
+    float typewriterPauseTimer_ = 0.0f;
+    size_t typewriterNonSpaceCount_ = 0; // Counts visible non-space chars to trigger every 5th tick
     float urgentTimer_ = 0.0f;
-    int lastUrgentTickSec_ = 0;         // Tracks once-per-second watch ticks in the final 5 seconds
+    int lastUrgentTickSec_ = 0;          // Tracks once-per-second watch ticks in the final 5 seconds
+    std::optional<size_t> focusedChoiceIdx_;
     std::optional<size_t> stampedChoiceIdx_;
     float stampTimer_ = 0.0f;
 

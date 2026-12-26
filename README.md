@@ -40,12 +40,12 @@ Every choice you sign updates the city's books, prints a front-page story, and s
 
 ### Desk Tools
 
-- **Brass Tax Regulator:** A 5-notch desktop lever right on the mahogany desk (`Very Low` to `Austerity`) whose nameplate shows both the preset and monthly approval shift (`Tax: Standard (0% Pop)`). Hovering previews the exact monthly budget impact before you click, and its nameplate highlights once calls finish.
-- **Executive Orders Folder (`O`):** A physical manila dossier on the desk holding **Public Rally** (`-$15k` Treasury, `+6%` Approval), **Backroom Deal** (`+$12k` Personal, `-3%` Approval, `+10` hidden Heat) on a shared 3-month cooldown (buttons explicitly display `Cooldown (X mo)` or `Needs > $15k Treasury` when unavailable), plus **Emergency Bond** (`Treasury < $20,000`) and **Midnight Charter** (`Personal >= $120,000`) once unlocked. Once you stash `$120k`, clicking **Personal (Flee!)** in the HUD also jumps straight to your escape options.
-- **Urgent Calls, Follow-Up Tags & Hot Off the Press Toasts:** Timed 15-second Urgent calls trigger an immediate watch-tick alert cue (and ring the phone when waiting as Call 2), story-chain callbacks display a crimson **FOLLOW-UP** badge in the call header, brief newsprint toasts flash every headline or unlock alert across the upper desk, and ending epilogues adapt to major term events (such as mob ties, shredded files, water cover-ups, or bailout bonds).
-- **Borderless Fullscreen & 2x Crisp Text:** Press `F11` or click `Full` in the top HUD to switch cleanly into native borderless fullscreen with 2x supersampled fonts that stay sharp on 1080p and 1440p monitors.
-- **Blind Mode (`H`):** Hides inline stat previews during phone calls if you want to decide purely from the dialogue.
-- **3 Save Slots, Past Terms Career Ledger & 8-Ending Trophy Gallery:** Auto-saves after every decision, order, and month across `Slot 1-3`. Inside **Archives**, view your career summary strip and verdict-stamped **Past Terms**, or switch to **Trophies (X/8)** to open unlocked front pages and click locked trophies for classified hint dossiers.
+- **Brass Tax Regulator:** A 5-notch desktop lever (`Very Low` to `Austerity`) whose nameplate shows both the preset and monthly approval shift (`Tax: Standard (0% Pop)`). Hovering previews the exact monthly net budget.
+- **Executive Orders Folder (`O`):** Holds **Public Rally** (`-$15k` Treasury, `+6%` Approval) and **Backroom Deal** (`+$12k` Personal, `-3%` Approval, `+10` Heat) on a shared 3-month cooldown, plus **Emergency Bond** (`Treasury < $20k`) and **Midnight Charter** (`Personal >= $120k`) once unlocked. Use keys `1`-`4` inside the folder, or click **Personal (Flee!)** in the HUD once `$120k` is stashed.
+- **Urgent Calls & Follow-Up Tags:** Timed 15-second Urgent calls play an immediate watch-tick cue (and ring the phone when waiting as Call 2); story-chain callbacks display a crimson **FOLLOW-UP** badge in the memo header.
+- **Desk Toasts & Popups:** Brief **Hot Off the Press** strips flash headlines and unlock alerts below the floating HUD stat popups; click a toast to dismiss it early.
+- **Borderless Fullscreen & Blind Mode (`H`):** Press `F11` or click `Full` for native borderless fullscreen with 2x supersampled text; toggle **Blind Mode** (`H`) to hide stat previews during calls.
+- **3 Save Slots, Archives & Trophies:** Auto-saves after every decision across `Slot 1-3`. **Archives** stores a verdict-stamped **Past Terms** career ledger (with 2-step `Confirm Clear?` protection) and **Trophies (X/8)** with clickable front pages and locked hint dossiers.
 
 ---
 
@@ -68,18 +68,20 @@ Every choice you sign updates the city's books, prints a front-page story, and s
 
 | Where | Input | Action |
 | :--- | :--- | :--- |
-| **Anywhere** | `F11`, `Alt+Enter`, or HUD `Full` | Toggle borderless fullscreen (16:9 letterboxed, 2x crisp text) |
+| **Anywhere** | `F11`, `Alt+Enter`, or HUD `Full` / `Window` | Toggle borderless fullscreen (16:9 letterboxed, 2x crisp text) |
 | **Gameplay** | `M` or click `Mute` in HUD | Mute / unmute music and sound effects |
-| **Office Desk** | `P` / `C` or click Phone | Answer the next call |
+| **Main Menu** | `Enter` | Continue selected occupied slot or start new term on empty slot |
+| **Office Desk** | `P` / `C`, click Phone, or click bottom call prompt | Answer the next call |
 | **Office Desk** | `Left` / `Right` (`[` / `]`) or click Tax Regulator | Slide the 5-notch brass tax lever |
-| **Office Desk** | `O` or click Orders Folder | Open the **Executive Orders** dossier |
+| **Office Desk** | `O` or click Orders Folder (`1`-`4` inside) | Open **Executive Orders** and trigger ready actions |
 | **Office Desk** | `N` or click Newspaper | Read *The Metropolitan Chronicle* |
 | **Office Desk** | `Space` / `Enter` | End Month and settle taxes/upkeep |
-| **Office Desk** | `?` or `F1` | Open the **Mayor's Briefing** guide |
-| **Phone Call** | `Space` or click memo | Finish typewriter reveal immediately |
-| **Phone Call** | `1`-`4` or click card | Stamp and sign that choice |
+| **Office Desk** | `?`, `F1`, or `/` | Open the **Mayor's Briefing** guide |
+| **Phone Call** | `Space` / `Enter` or click memo | Finish typewriter reveal immediately |
+| **Phone Call** | `1`-`4`, `Up`/`Down` + `Enter`, or click card | Focus and sign that policy choice |
 | **Phone Call** | `H` | Toggle Blind Mode |
-| **Overlays** | `Left` / `Right`, `Esc` | Flip pages / close |
+| **Overlays** | `Left`/`Right`, `PageUp`/`PageDown`, Mouse Wheel | Scroll pages in Newspaper and Archives |
+| **Modals / Ending** | `Esc`, or click outside modal | Close modals (`Enter`/`Space`/`Esc` closes Ending screen) |
 
 ---
 

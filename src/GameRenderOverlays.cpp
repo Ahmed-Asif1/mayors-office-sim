@@ -19,8 +19,8 @@ static void drawNewsEffects(sf::RenderTarget& target, const NewsEntry& story,
         sf::Text seg = makeCrispText(fnt, text, 13, col);
         seg.setPosition({round(curX), round(y)});
         target.draw(seg);
-        const sf::FloatRect sb = seg.getLocalBounds();
-        curX += (sb.size.x + sb.position.x) * seg.getScale().x + gapAfter;
+        const sf::FloatRect segBounds = seg.getLocalBounds();
+        curX += (segBounds.size.x + segBounds.position.x) * seg.getScale().x + gapAfter;
     };
 
     const sf::Color inkGold(124, 82, 18);
@@ -103,11 +103,11 @@ void Game::renderNewspaperView() {
         // Count regular (non-rumor) stories so story numbers never skip over investigative boxes.
         int regularCount = 0;
         for (const NewsEntry& n : newsCache_) {
-            if (!(n.eventId < 0 && n.eventId != -99)) ++regularCount;
+            if (n.eventId >= 0) ++regularCount;
         }
         int regularBeforePage = 0;
         for (int i = 0; i < startIdx; ++i) {
-            if (!(newsCache_[static_cast<size_t>(i)].eventId < 0 && newsCache_[static_cast<size_t>(i)].eventId != -99)) {
+            if (newsCache_[static_cast<size_t>(i)].eventId >= 0) {
                 ++regularBeforePage;
             }
         }
@@ -116,13 +116,12 @@ void Game::renderNewspaperView() {
         float curY = 138.0f;
         for (int i = startIdx; i < endIdx; ++i) {
             const NewsEntry& story = newsCache_[static_cast<size_t>(i)];
-            const bool isRumor = (story.eventId < 0 && story.eventId != -99);
+            const bool isRumor = (story.eventId < 0);
             const sf::FloatRect cardRect({198.0f, curY}, {884.0f, 134.0f});
 
             // Only Breaking Rumor alerts get a framed crimson box; regular articles read like clean newsprint.
             const bool prevWasRumor = (i > startIdx) &&
-                (newsCache_[static_cast<size_t>(i - 1)].eventId < 0 &&
-                 newsCache_[static_cast<size_t>(i - 1)].eventId != -99);
+                (newsCache_[static_cast<size_t>(i - 1)].eventId < 0);
             if (isRumor) {
                 drawDoubleFrame(cardRect, COLOR_PAPER_ALT, COLOR_RED, COLOR_RED, 2.0f, 4.0f);
             } else if (i > startIdx && !prevWasRumor) {
@@ -139,11 +138,7 @@ void Game::renderNewspaperView() {
             drawRightText(window_, isRumor ? "INVESTIGATIVE DESK" : ("STORY #" + to_string(nextStoryNum--)),
                           bold, 11, isRumor ? COLOR_RED : COLOR_INK_MUTED, rightX, curY + 9.0f);
 
-            string headline = story.headline;
-            const string prefix = "[INVESTIGATIVE DESK] ";
-            if (headline.starts_with(prefix)) {
-                headline = headline.substr(prefix.size());
-            }
+            const string headline = stripRumorPrefix(story.headline);
 
             drawText(window_, headline, bold, 21, isRumor ? COLOR_RED : COLOR_INK, leftX, curY + 25.0f, textW);
             drawRule(window_, leftX, curY + 53.0f, textW, 1.0f, isRumor ? COLOR_RED : sf::Color(196, 182, 156));
@@ -204,8 +199,17 @@ void Game::renderEndingScreen() {
     drawBackdropDim(225);
     drawDoubleFrame(Layout::ENDING_SHEET, COLOR_PAPER, COLOR_INK_RULE, sf::Color(118, 102, 78));
 
-    // Newspaper masthead + dramatic outcome banner + oversized front-page headline
+    // Newspaper masthead + optional New Trophy pill + outcome banner + oversized front-page headline
     drawCenteredText(window_, "THE METROPOLITAN CHRONICLE", bold, 26, COLOR_INK, 640.0f, 38.0f);
+    if (newTrophyUnlocked_) {
+        const sf::FloatRect trophyPill({942.0f, 40.0f}, {194.0f, 24.0f});
+        drawPanel(window_, trophyPill, COLOR_WOOD_DARK, COLOR_GOLD_EDGE, 1.5f);
+        drawFittedSprite(window_, assets_.getTexture("trophy_gold"),
+                         sf::FloatRect({trophyPill.position.x + 6.0f, trophyPill.position.y + 3.0f}, {18.0f, 18.0f}), 0.0f);
+        drawText(window_, "NEW TROPHY UNLOCKED", uiBold, 11, COLOR_GOLD_TEXT,
+                 trophyPill.position.x + 28.0f, trophyPill.position.y + 5.0f, trophyPill.size.x - 34.0f);
+    }
+
     drawPanel(window_, Layout::ENDING_BANNER, accentCol, COLOR_INK_RULE, 1.5f);
     drawCenteredText(window_, bannerLabel, bold, 13, sf::Color(248, 242, 226), 640.0f, 79.0f, 960.0f);
 
@@ -230,36 +234,50 @@ void Game::renderEndingScreen() {
         drawWrappedText(window_, epilogueText, font, 15, COLOR_INK, 144.0f, 162.0f, 602.0f, 1.24f);
     }
 
-    // Left middle: 12-month performance chart
     renderEndingChart(Layout::ENDING_CHART);
+    renderEndingHeadlines();
+    renderEndingAuditPanel();
 
-    // Left bottom: key headlines from this term
+    drawRule(window_, Layout::ENDING_BANNER.position.x, 624.0f, Layout::ENDING_BANNER.size.x, 2.0f, COLOR_INK_RULE);
+    btnEndingMenu_.draw(window_, uiBold, 14);
+    btnEndingArchives_.draw(window_, uiBold, 14);
+}
+
+// Draws the key news headlines recorded during this term on the bottom-left of the Ending Screen.
+void Game::renderEndingHeadlines() {
+    const sf::Font& bold   = assets_.getSerifBoldFont();
+    const sf::Font& italic = assets_.getSerifItalicFont();
+
     drawRule(window_, 144.0f, 476.0f, 602.0f, 1.0f, sf::Color(168, 152, 124));
     drawText(window_, "KEY HEADLINES FROM YOUR TERM", bold, 13, COLOR_RED, 144.0f, 483.0f);
     if (newsCache_.empty()) {
         drawText(window_, "No headlines were recorded before the term ended.", italic, 14, COLOR_INK_MUTED, 144.0f, 506.0f);
-    } else {
-        float hY = 504.0f;
-        for (const NewsEntry& n : newsCache_) {
-            const bool isRumor = (n.eventId < 0 && n.eventId != -99);
-            string headline = n.headline;
-            const string prefix = "[INVESTIGATIVE DESK] ";
-            if (headline.starts_with(prefix)) {
-                headline = headline.substr(prefix.size());
-            }
-            const string monthTag = string(monthShortName(n.month)) + "  |  ";
-            const string line = monthTag + headline;
-            sf::Text hTxt = makeCrispText(bold, wrapText(line, bold, 13, 598.0f), 13, isRumor ? COLOR_RED : COLOR_INK);
-            const sf::FloatRect hb = hTxt.getLocalBounds();
-            const float hScaled = (hb.size.y + hb.position.y) * hTxt.getScale().y;
-            if (hY + hScaled > 612.0f) break;
-            hTxt.setPosition({144.0f, hY});
-            window_.draw(hTxt);
-            hY += hScaled + 8.0f;
-        }
+        return;
     }
 
-    // Right column: final stats summary + editorial verdict + hidden corruption reveal
+    float hY = 504.0f;
+    for (const NewsEntry& n : newsCache_) {
+        const bool isRumor = (n.eventId < 0);
+        const string headline = stripRumorPrefix(n.headline);
+        const string line = string(monthShortName(n.month)) + "  |  " + headline;
+        sf::Text hTxt = makeCrispText(bold, wrapText(line, bold, 13, 598.0f), 13, isRumor ? COLOR_RED : COLOR_INK);
+        const sf::FloatRect headlineBounds = hTxt.getLocalBounds();
+        const float hScaled = (headlineBounds.size.y + headlineBounds.position.y) * hTxt.getScale().y;
+        if (hY + hScaled > 612.0f) break;
+        hTxt.setPosition({144.0f, hY});
+        window_.draw(hTxt);
+        hY += hScaled + 8.0f;
+    }
+}
+
+// Draws the right-column End-of-Term Summary and Hidden Corruption Report on the Ending Screen.
+void Game::renderEndingAuditPanel() {
+    const sf::Font& font   = assets_.getSerifFont();
+    const sf::Font& bold   = assets_.getSerifBoldFont();
+    const sf::Font& italic = assets_.getSerifItalicFont();
+    const EndingInfo& info = endingInfo(ending_);
+    const sf::Color accentCol = endingBannerStyle(ending_).second;
+
     const sf::FloatRect& audit = Layout::ENDING_AUDIT_BOX;
     const float auditCenterX = audit.position.x + audit.size.x * 0.5f;
     const float auditLeftX   = audit.position.x + 20.0f;
@@ -328,10 +346,6 @@ void Game::renderEndingScreen() {
         heatVerdict = "Clean record (stayed under " + to_string(Constants::HEAT_CORRUPT_ELECTION_MIN) + "% heat).";
     }
     drawCenteredWrappedText(window_, heatVerdict, italic, 14, COLOR_INK, auditCenterX, 536.0f, 292.0f, 1.24f);
-
-    drawRule(window_, Layout::ENDING_BANNER.position.x, 624.0f, Layout::ENDING_BANNER.size.x, 2.0f, COLOR_INK_RULE);
-    btnEndingMenu_.draw(window_, uiBold, 14);
-    btnEndingArchives_.draw(window_, uiBold, 14);
 }
 
 // Plots approval % (left axis, green) and city treasury $k (right axis, blue) over M0..M12.
@@ -373,6 +387,16 @@ void Game::renderEndingChart(sf::FloatRect chartRect) {
         const int resK = static_cast<int>(round((minRes + frac * static_cast<float>(maxRes - minRes)) / 1000.0f));
         drawText(window_, formatShortK(resK), font, 10, colTreasury, plotR + 6.0f, y - 6.0f);
     }
+    // Faint dashed 55% re-election threshold reference line across the chart
+    const float goalFrac = static_cast<float>(Constants::POPULARITY_REELECTION_MIN) / 100.0f;
+    const float y55 = round(plotB - goalFrac * plotH);
+    const sf::Color refCol(24, 118, 54, 115);
+    for (float dashX = plotL + 2.0f; dashX < plotR - 2.0f; dashX += 10.0f) {
+        const float segW = min(6.0f, (plotR - 2.0f) - dashX);
+        drawRule(window_, dashX, y55, segW, 1.0f, refCol);
+    }
+    drawRightText(window_, "55% goal", font, 10, sf::Color(24, 118, 54, 185), plotR - 4.0f, y55 - 13.0f);
+
     drawRule(window_, plotL, plotT, 1.5f, plotH, COLOR_INK);
     drawRule(window_, plotR, plotT, 1.5f, plotH, COLOR_INK);
 
@@ -494,8 +518,7 @@ void Game::renderArchivesView() {
             const RunRecord& r  = pastRunsCache_[static_cast<size_t>(i)];
             const EndingType et = endingTypeFromCode(r.endingCode);
             const EndingInfo& eInfo = endingInfo(et);
-            const auto [bannerLbl, accentCol] = endingBannerStyle(et);
-            (void)bannerLbl;
+            const sf::Color accentCol = endingBannerStyle(et).second;
 
             drawPanel(window_, sf::FloatRect({Layout::ARCHIVES_ROW_X, curY}, {Layout::ARCHIVES_ROW_W, Layout::ARCHIVES_ROW_H}),
                       COLOR_PAPER_ALT, sf::Color(128, 110, 82, 255), 1.0f);
@@ -553,8 +576,7 @@ void Game::renderTrophyGallery() {
         const bool unlocked = unlockedEndingsCache_.contains(info.code);
         const sf::FloatRect& card = trophyCardBounds_[i];
         const bool hovered = !inspectedTrophy_ && card.contains(mouseWorldPos_);
-        const auto [bannerLabel, accentCol] = endingBannerStyle(endingType);
-        (void)bannerLabel;
+        const sf::Color accentCol = endingBannerStyle(endingType).second;
 
         const sf::Color fill = unlocked
             ? (hovered ? sf::Color(250, 245, 228, 255) : COLOR_PAPER_ALT)
@@ -584,7 +606,7 @@ void Game::renderTrophyGallery() {
         } else {
             drawCenteredText(window_, info.category, uiBold, 14, COLOR_INK,
                              centerX, card.position.y + 120.0f, card.size.x - 24.0f);
-            drawCenteredText(window_, "Classified File", italic, 12, COLOR_INK_MUTED,
+            drawCenteredText(window_, "Classified File #" + to_string(i + 1), italic, 12, COLOR_INK_MUTED,
                              centerX, card.position.y + 144.0f, card.size.x - 24.0f);
             drawCenteredText(window_, hovered ? "Open Hint Dossier" : "Click for hint",
                              italic, 11, hovered ? COLOR_RED : COLOR_INK_MUTED, centerX, card.position.y + 184.0f);

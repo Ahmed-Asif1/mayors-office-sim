@@ -134,6 +134,7 @@ bool DatabaseManager::executeSqlFile(const string& filePath) {
 }
 
 // Counts how many rows are in a table (used to check if events needs seeding).
+// SQLite cannot bind table names as '?' parameters, so callers must only pass trusted internal names.
 int DatabaseManager::getTableRowCount(const string& tableName) {
     const string sql = "SELECT COUNT(*) FROM " + tableName + ";";
     SqlQuery query;
@@ -587,24 +588,24 @@ bool DatabaseManager::recordHistoryPoint(int slotId, int monthIndex,
 
 // Loads all monthly snapshots (M0..M12) in order so the ending chart draws left-to-right.
 vector<HistoryPoint> DatabaseManager::getRunHistory(int slotId) {
-    vector<HistoryPoint> pts;
+    vector<HistoryPoint> points;
     const char* sql =
         "SELECT month_index, popularity, city_reserves, personal_balance "
         "FROM run_history WHERE slot_id = ? ORDER BY month_index ASC;";
 
     SqlQuery query;
     if (!prepare(sql, query.handle)) {
-        return pts;
+        return points;
     }
     sqlite3_bind_int(query.handle, 1, slotId);
 
     while (sqlite3_step(query.handle) == SQLITE_ROW) {
-        HistoryPoint hp;
-        hp.monthIndex      = sqlite3_column_int(query.handle, 0);
-        hp.popularity      = sqlite3_column_int(query.handle, 1);
-        hp.cityReserves    = sqlite3_column_int(query.handle, 2);
-        hp.personalBalance = sqlite3_column_int(query.handle, 3);
-        pts.push_back(hp);
+        HistoryPoint point;
+        point.monthIndex      = sqlite3_column_int(query.handle, 0);
+        point.popularity      = sqlite3_column_int(query.handle, 1);
+        point.cityReserves    = sqlite3_column_int(query.handle, 2);
+        point.personalBalance = sqlite3_column_int(query.handle, 3);
+        points.push_back(point);
     }
-    return pts;
+    return points;
 }

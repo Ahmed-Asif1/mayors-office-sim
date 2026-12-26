@@ -124,7 +124,7 @@ void Game::renderMainMenu() {
     for (int i = 0; i < 3; ++i) {
         const size_t idx = static_cast<size_t>(i);
         const sf::FloatRect& card = slotCardBounds_[idx];
-        const SaveSlotSummary& sum = slotSummaries_[idx];
+        const SaveSlotSummary& summary = slotSummaries_[idx];
         const bool selected = (selectedSlotId_ == i + 1);
         const bool hovered  = !showTutorial_ && card.contains(mouseWorldPos_);
 
@@ -137,13 +137,13 @@ void Game::renderMainMenu() {
         drawPanel(window_, card, fill, edge, selected ? 2.5f : 1.0f);
         drawText(window_, "Slot " + to_string(i + 1), uiBold, 13, head, card.position.x + 11.0f, card.position.y + 8.0f);
 
-        if (sum.occupied) {
-            drawRightText(window_, "Mo " + to_string(sum.currentMonth) + "/" + to_string(Constants::MAX_MONTHS),
+        if (summary.occupied) {
+            drawRightText(window_, "Mo " + to_string(summary.currentMonth) + "/" + to_string(Constants::MAX_MONTHS),
                           uiBold, 11, selected ? COLOR_GREEN : COLOR_HUD_GREEN,
                           card.position.x + card.size.x - 11.0f, card.position.y + 9.0f);
-            drawText(window_, sanitizeMayorName(sum.mayorName),
+            drawText(window_, sanitizeMayorName(summary.mayorName),
                      uiBold, 14, body, card.position.x + 11.0f, card.position.y + 32.0f, card.size.x - 22.0f);
-            drawText(window_, to_string(sum.popularity) + "%   " + formatShortK(sum.cityReserves / 1000),
+            drawText(window_, to_string(summary.popularity) + "%   " + formatShortK(summary.cityReserves / 1000),
                      uiFont, 12, sub, card.position.x + 11.0f, card.position.y + 55.0f, card.size.x - 22.0f);
         } else {
             drawText(window_, "Empty", uiBold, 14, body, card.position.x + 11.0f, card.position.y + 33.0f);
@@ -260,8 +260,27 @@ void Game::renderHud() {
     btnHubMute_.draw(window_, uiBold, 12);
     btnHubFullscreen_.draw(window_, uiBold, 12);
     btnHubMenu_.draw(window_, uiBold, 13);
+}
 
-    renderFloatingPopups();
+// Draws helpful hover tooltips under Approval and Personal Cash HUD sections.
+void Game::renderHudTooltips() {
+    const sf::Font& uiBold = assets_.getUiBoldFont();
+    if (Layout::HUD_APPROVAL_BOX.contains(mouseWorldPos_)) {
+        const float tipW = 224.0f;
+        const float tipX = round(Layout::HUD_APPROVAL_BOX.position.x + (Layout::HUD_APPROVAL_BOX.size.x - tipW) * 0.5f);
+        const sf::FloatRect tipRect({tipX, 64.0f}, {tipW, 26.0f});
+        drawPanel(window_, tipRect, COLOR_PAPER, COLOR_GOLD_EDGE, 1.5f);
+        drawCenteredText(window_, "55%+ needed on Election Night", uiBold, 12, COLOR_INK,
+                         tipX + tipW * 0.5f, tipRect.position.y + 5.0f, tipW - 14.0f);
+    } else if (!city_.canFlee() && Layout::HUD_PERSONAL_BOX.contains(mouseWorldPos_)) {
+        const float tipW = 278.0f;
+        const float tipX = min(round(Layout::HUD_PERSONAL_BOX.position.x + (Layout::HUD_PERSONAL_BOX.size.x - tipW) * 0.5f),
+                               1266.0f - tipW);
+        const sf::FloatRect tipRect({tipX, 64.0f}, {tipW, 26.0f});
+        drawPanel(window_, tipRect, COLOR_PAPER, COLOR_GOLD_EDGE, 1.5f);
+        drawCenteredText(window_, "Reach $120k to unlock Midnight Charter", uiBold, 12, COLOR_INK,
+                         tipX + tipW * 0.5f, tipRect.position.y + 5.0f, tipW - 14.0f);
+    }
 }
 
 // Draws rising color-coded stat delta badges underneath the HUD ribbon.
@@ -279,9 +298,9 @@ void Game::renderFloatingPopups() {
         const uint8_t alpha = static_cast<uint8_t>(clamp(fadeIn * fadeOut * 255.0f, 0.0f, 255.0f));
 
         sf::Text txt = makeCrispText(uiBold, p.text, 14, sf::Color(p.color.r, p.color.g, p.color.b, alpha));
-        const sf::FloatRect tb = txt.getLocalBounds();
-        const sf::Vector2f sc  = txt.getScale();
-        const float boxW = tb.size.x * sc.x + 38.0f;
+        const sf::FloatRect textBounds = txt.getLocalBounds();
+        const sf::Vector2f textScale   = txt.getScale();
+        const float boxW = textBounds.size.x * textScale.x + 38.0f;
         const float boxH = 26.0f;
         const sf::FloatRect box({round(p.x - boxW * 0.5f), yPos}, {round(boxW), boxH});
 
@@ -290,10 +309,10 @@ void Game::renderFloatingPopups() {
                   sf::Color(p.color.r, p.color.g, p.color.b, alpha), 1.5f);
 
         sf::Sprite icon(assets_.getTexture(p.iconKey));
-        const sf::Vector2u isz = assets_.getTexture(p.iconKey).getSize();
-        if (isz.x > 0 && isz.y > 0) {
-            const float scIcon = 16.0f / static_cast<float>(max(isz.x, isz.y));
-            icon.setScale({scIcon, scIcon});
+        const sf::Vector2u iconSize = assets_.getTexture(p.iconKey).getSize();
+        if (iconSize.x > 0 && iconSize.y > 0) {
+            const float iconScale = 16.0f / static_cast<float>(max(iconSize.x, iconSize.y));
+            icon.setScale({iconScale, iconScale});
             icon.setPosition({box.position.x + 7.0f, box.position.y + 5.0f});
             icon.setColor(sf::Color(255, 255, 255, alpha));
             window_.draw(icon);
@@ -301,7 +320,7 @@ void Game::renderFloatingPopups() {
 
         txt.setPosition({
             round(box.position.x + 28.0f),
-            round(box.position.y + (boxH - tb.size.y * sc.y) * 0.5f - tb.position.y * sc.y)
+            round(box.position.y + (boxH - textBounds.size.y * textScale.y) * 0.5f - textBounds.position.y * textScale.y)
         });
         window_.draw(txt);
     }
@@ -314,6 +333,7 @@ void Game::renderDeskToast() {
         return;
     }
 
+    const sf::Font& uiFont    = assets_.getUiFont();
     const sf::Font& uiBold    = assets_.getUiBoldFont();
     const sf::Font& serifBold = assets_.getSerifBoldFont();
 
@@ -326,10 +346,15 @@ void Game::renderDeskToast() {
 
     sf::FloatRect bar = Layout::DESK_TOAST;
     bar.position.y += slideY;
+    const bool hovered = bar.contains(mouseWorldPos_);
 
-    const sf::Color bgCol  = toastUrgent_ ? sf::Color(246, 232, 214, a) : sf::Color(242, 234, 214, a);
-    const sf::Color edgeCol = toastUrgent_ ? sf::Color(156, 30, 26, a)  : sf::Color(148, 118, 66, a);
-    drawPanel(window_, bar, bgCol, edgeCol, toastUrgent_ ? 2.0f : 1.5f);
+    const sf::Color bgCol = toastUrgent_
+        ? (hovered ? sf::Color(252, 240, 224, a) : sf::Color(246, 232, 214, a))
+        : (hovered ? sf::Color(250, 244, 226, a) : sf::Color(242, 234, 214, a));
+    const sf::Color edgeCol = hovered
+        ? (toastUrgent_ ? sf::Color(186, 36, 30, a) : sf::Color(184, 148, 82, a))
+        : (toastUrgent_ ? sf::Color(156, 30, 26, a) : sf::Color(148, 118, 66, a));
+    drawPanel(window_, bar, bgCol, edgeCol, (toastUrgent_ || hovered) ? 2.0f : 1.5f);
 
     // Left ink/crimson tag badge
     const float tagW = 148.0f;
@@ -338,13 +363,20 @@ void Game::renderDeskToast() {
               toastUrgent_ ? sf::Color(148, 30, 26, a) : sf::Color(36, 28, 22, a),
               sf::Color::Transparent, 0.0f);
     drawCenteredText(window_, toastTag_, uiBold, 11, sf::Color(250, 244, 230, a),
-                     tagRect.position.x + tagW * 0.5f, tagRect.position.y + 7.0f, tagW - 10.0f);
+                     tagRect.position.x + tagW * 0.5f, tagRect.position.y + 6.0f, tagW - 10.0f);
 
-    // Headline text beside the tag
+    // Headline text beside the tag (leaving room on the right for the dismiss hint)
+    const float dismissHintW = 114.0f;
     const float textX = tagRect.position.x + tagW + 14.0f;
-    const float textW = bar.size.x - tagW - 34.0f;
+    const float textW = bar.size.x - tagW - dismissHintW - 34.0f;
     const sf::Color inkCol = toastUrgent_ ? sf::Color(138, 26, 22, a) : sf::Color(24, 18, 14, a);
-    drawText(window_, toastText_, serifBold, 14, inkCol, textX, bar.position.y + 11.0f, textW);
+    drawText(window_, toastText_, serifBold, 14, inkCol, textX, bar.position.y + 10.0f, textW);
+
+    const sf::Color hintCol = hovered
+        ? sf::Color(inkCol.r, inkCol.g, inkCol.b, a)
+        : sf::Color(COLOR_INK_MUTED.r, COLOR_INK_MUTED.g, COLOR_INK_MUTED.b, a);
+    drawRightText(window_, "Click to dismiss  [x]", hovered ? uiBold : uiFont, 11, hintCol,
+                  bar.position.x + bar.size.x - 14.0f, bar.position.y + 11.0f);
 }
 
 // Draws the tactile 1950s Brass Tax Regulator prop directly on the mahogany desk,
@@ -387,7 +419,8 @@ void Game::renderDeskTaxRegulator() {
         window_.draw(sprite);
     }
 
-    // Helper: maps notch position 0.0..4.0 to pixel coordinates inside the recessed brass track
+    // The brass faceplate sits left of the 3D wooden side panel and tilts slightly down toward the right,
+    // so normalized slot coordinates run u: 0.218..0.656 and v: 0.530..0.574 along the recessed groove.
     auto notchPoint = [&](float t) -> sf::Vector2f {
         const float frac = clamp(t / 4.0f, 0.0f, 1.0f);
         const float u = 0.218f + frac * 0.438f;
@@ -462,38 +495,29 @@ void Game::renderOfficeHub() {
     ordersHotspot_.draw(window_, assets_, elapsedSeconds_);
     newsHotspot_.draw(window_, assets_, elapsedSeconds_);
 
-    const int totalCalls = targetEventsForCurrentQueue();
-    const int remainingCalls = max(0, totalCalls - city_.eventsCompletedInMonth);
-    const bool readyToAdvance = (remainingCalls == 0);
+    const bool readyToAdvance = !hasPendingCalls();
 
-    // Bottom desk lip: quiet directional cue while calls wait, bold green End Month button once ready
+    // Bottom desk lip: Bond & Flee (when unlocked) flanking the clickable End Month / Answer Phone button
     if (city_.canIssueEmergencyBond()) {
         btnBond_.draw(window_, uiBold, 13);
     }
 
-    if (readyToAdvance) {
-        btnAdvanceMonth_.draw(window_, uiBold, 16);
-    } else {
-        const sf::FloatRect& cueRect = Layout::BTN_ADVANCE_MONTH;
-        drawPanel(window_, cueRect, sf::Color(22, 17, 13, 232), sf::Color(112, 90, 56, 220), 1.2f);
-        const string cue = "Pick up the ringing phone: Call "
-                         + to_string(city_.eventsCompletedInMonth + 1) + " of " + to_string(totalCalls)
-                         + "  (P)";
-        drawCenteredText(window_, cue, uiBold, 14, COLOR_GOLD_TEXT,
-                         cueRect.position.x + cueRect.size.x * 0.5f,
-                         cueRect.position.y + 13.0f, cueRect.size.x - 24.0f);
-    }
+    btnAdvanceMonth_.draw(window_, uiBold, readyToAdvance ? 16 : 14);
 
     if (city_.canFlee()) {
         btnFlee_.draw(window_, uiBold, 13);
     }
 
     renderDeskToast();
+    // Draw floating stat popups after the desk toast so rising deltas always sit cleanly on top.
+    renderFloatingPopups();
 
     if (showOrdersModal_) {
         renderOrdersModal();
     } else if (statementModal_) {
         renderMonthlyStatementModal();
+    } else if (!showTutorial_) {
+        renderHudTooltips();
     }
 }
 
@@ -706,56 +730,74 @@ void Game::renderTutorialModal() {
     btnCloseTutorial_.draw(window_, uiBold, 16);
 }
 
-// Draws the phone call dialogue with caller portrait slide + nameplate,
-// typewriter serif quote, live 15-second Urgent bar, memo choice slips, and SIGNED stamp.
+// Draws the phone call dialogue with caller portrait, memo sheet, choices, and SIGNED stamp.
 void Game::renderEventDialogue() {
     if (!currentEvent_) {
         return;
     }
 
-    const sf::Font& uiFont    = assets_.getUiFont();
-    const sf::Font& uiBold    = assets_.getUiBoldFont();
-    const sf::Font& serifFont = assets_.getSerifFont();
-
     drawBackdropDim(195);
     drawDoubleFrame(Layout::DIALOGUE_PANEL, COLOR_WOOD_DARK,
                     currentEvent_->isUrgent ? COLOR_RED : COLOR_GOLD_EDGE, COLOR_BRONZE, 2.5f, 8.0f);
 
-    // Timed Urgent Crisis Countdown Bar across the top of the call panel
     if (currentEvent_->isUrgent) {
-        const float frac = clamp(urgentTimer_ / Constants::URGENT_CALL_SECONDS, 0.0f, 1.0f);
-        const bool critical = (urgentTimer_ <= 5.0f);
-        sf::Color fillCol = sf::Color(210, 152, 46, 255);
-        if (critical) {
-            const bool flash = (static_cast<int>(elapsedSeconds_ * 6.0f) % 2 == 0);
-            fillCol = flash ? sf::Color(204, 40, 34, 255) : sf::Color(166, 28, 24, 255);
-        } else if (frac < 0.5f) {
-            fillCol = sf::Color(204, 104, 38, 255);
-        }
+        renderDialogueUrgentBar();
+    }
+    renderDialogueCallerPanel();
+    renderDialogueMemoSheet();
 
-        drawPanel(window_, Layout::DIALOGUE_URGENT_BAR, sf::Color(24, 16, 14, 255),
-                  critical ? sf::Color(246, 128, 112, 255) : COLOR_RED, 1.5f);
-        if (frac > 0.0f) {
-            sf::RectangleShape barFill({(Layout::DIALOGUE_URGENT_BAR.size.x - 4.0f) * frac,
-                                        Layout::DIALOGUE_URGENT_BAR.size.y - 4.0f});
-            barFill.setPosition({Layout::DIALOGUE_URGENT_BAR.position.x + 2.0f,
-                                 Layout::DIALOGUE_URGENT_BAR.position.y + 2.0f});
-            barFill.setFillColor(fillCol);
-            window_.draw(barFill);
-        }
-
-        drawFittedSprite(window_, assets_.getTexture("icon_heat"),
-                         sf::FloatRect({Layout::DIALOGUE_URGENT_BAR.position.x + 8.0f,
-                                        Layout::DIALOGUE_URGENT_BAR.position.y + 3.0f},
-                                       {20.0f, 20.0f}), 0.0f);
-
-        ostringstream oss;
-        oss << "URGENT CALL   |   " << fixed << setprecision(1) << urgentTimer_ << "s remaining";
-        drawCenteredText(window_, oss.str(), uiBold, 13, sf::Color(255, 248, 236, 255),
-                         640.0f, Layout::DIALOGUE_URGENT_BAR.position.y + 4.0f);
+    for (const ChoiceCard& card : choiceCards_) {
+        card.draw(window_, assets_, city_, hideChoiceEffects_);
     }
 
-    // Grounded card entrance: portrait mount settles upward smoothly as one unit.
+    if (stampedChoiceIdx_ && *stampedChoiceIdx_ < choiceCards_.size()) {
+        renderChoiceStampOverlay();
+    }
+}
+
+// Draws the 15-second Urgent crisis countdown bar with a smooth pulse in the final 5 seconds.
+void Game::renderDialogueUrgentBar() {
+    const sf::Font& uiBold = assets_.getUiBoldFont();
+    const float frac = clamp(urgentTimer_ / Constants::URGENT_CALL_SECONDS, 0.0f, 1.0f);
+    const bool critical = (urgentTimer_ <= 5.0f);
+    sf::Color fillCol(210, 152, 46, 255);
+    if (critical) {
+        const float pulse = 0.5f + 0.5f * sin(elapsedSeconds_ * 8.0f);
+        fillCol = sf::Color(
+            static_cast<uint8_t>(166.0f + pulse * 46.0f),
+            static_cast<uint8_t>(26.0f + pulse * 18.0f),
+            static_cast<uint8_t>(22.0f + pulse * 14.0f),
+            255
+        );
+    } else if (frac < 0.5f) {
+        fillCol = sf::Color(204, 104, 38, 255);
+    }
+
+    drawPanel(window_, Layout::DIALOGUE_URGENT_BAR, sf::Color(24, 16, 14, 255),
+              critical ? sf::Color(246, 128, 112, 255) : COLOR_RED, 1.5f);
+    if (frac > 0.0f) {
+        sf::RectangleShape barFill({(Layout::DIALOGUE_URGENT_BAR.size.x - 4.0f) * frac,
+                                    Layout::DIALOGUE_URGENT_BAR.size.y - 4.0f});
+        barFill.setPosition({Layout::DIALOGUE_URGENT_BAR.position.x + 2.0f,
+                             Layout::DIALOGUE_URGENT_BAR.position.y + 2.0f});
+        barFill.setFillColor(fillCol);
+        window_.draw(barFill);
+    }
+
+    drawFittedSprite(window_, assets_.getTexture("icon_heat"),
+                     sf::FloatRect({Layout::DIALOGUE_URGENT_BAR.position.x + 8.0f,
+                                    Layout::DIALOGUE_URGENT_BAR.position.y + 3.0f},
+                                   {20.0f, 20.0f}), 0.0f);
+
+    ostringstream oss;
+    oss << "URGENT CALL   |   " << fixed << setprecision(1) << urgentTimer_ << "s remaining";
+    drawCenteredText(window_, oss.str(), uiBold, 13, sf::Color(255, 248, 236, 255),
+                     640.0f, Layout::DIALOGUE_URGENT_BAR.position.y + 4.0f);
+}
+
+// Draws the left caller photo mount, portrait, nameplate, and speaking audio bars.
+void Game::renderDialogueCallerPanel() {
+    const sf::Font& uiBold = assets_.getUiBoldFont();
     const float settleT = clamp(dialogueOpenTimer_ / 0.16f, 0.0f, 1.0f);
     const float easeOut = 1.0f - (1.0f - settleT) * (1.0f - settleT);
     const float settleOffsetY = round((1.0f - easeOut) * 10.0f);
@@ -771,7 +813,6 @@ void Game::renderEventDialogue() {
     drawPanel(window_, portraitRect, sf::Color(45, 71, 107, 255), sf::Color(72, 58, 42, 255), 1.5f);
     drawFittedSprite(window_, assets_.getTexture(currentEvent_->portraitKey), portraitRect, 2.0f);
 
-    // Nameplate badge at the foot of the portrait
     drawPanel(window_, nameplateRect, currentEvent_->isUrgent ? COLOR_RED : sf::Color(42, 32, 24, 255),
               COLOR_GOLD_EDGE, 1.5f);
     const bool isSpeaking = (!isTypewriterFinished() && !stampedChoiceIdx_);
@@ -779,7 +820,6 @@ void Game::renderEventDialogue() {
                      nameplateRect.position.x + nameplateRect.size.x * 0.5f,
                      nameplateRect.position.y + 8.0f, nameplateRect.size.x - (isSpeaking ? 38.0f : 16.0f));
 
-    // Subtle 3-bar audio meter while the caller is speaking
     if (isSpeaking) {
         const float baseX = nameplateRect.position.x + nameplateRect.size.x - 22.0f;
         const float baseY = nameplateRect.position.y + nameplateRect.size.y - 10.0f;
@@ -792,8 +832,13 @@ void Game::renderEventDialogue() {
             window_.draw(bar);
         }
     }
+}
 
-    // Right memo sheet with serif typewriter reveal
+// Draws the right memo sheet with call counter, follow-up tag, serif typewriter quote, and bottom cue.
+void Game::renderDialogueMemoSheet() {
+    const sf::Font& uiFont    = assets_.getUiFont();
+    const sf::Font& uiBold    = assets_.getUiBoldFont();
+    const sf::Font& serifFont = assets_.getSerifFont();
     const sf::FloatRect& memo = Layout::DIALOGUE_MEMO_SHEET;
     const float memoL = memo.position.x + 24.0f;
     const float memoW = memo.size.x - 48.0f;
@@ -805,7 +850,6 @@ void Game::renderEventDialogue() {
     drawText(window_, callHeader, uiBold, 13, currentEvent_->isUrgent ? COLOR_RED : COLOR_INK_MUTED,
              memoL, memo.position.y + 15.0f);
 
-    // Highlight story-chain callbacks with a compact inline crimson tag so past choices feel visible.
     if (currentEvent_->requiredFlag && !currentEvent_->requiredFlag->empty()) {
         const sf::Text headerProbe = makeCrispText(uiBold, callHeader, 13);
         const float headerW = (headerProbe.getLocalBounds().size.x + headerProbe.getLocalBounds().position.x)
@@ -819,7 +863,6 @@ void Game::renderEventDialogue() {
 
     drawRule(window_, memoL, memo.position.y + 44.0f, memoW, 1.5f, sf::Color(158, 140, 112, 255));
 
-    // Editorial blockquote with left accent rule (2x supersampled for razor-sharp fullscreen text)
     const float quoteX = memoL + 16.0f;
     const float quoteY = memo.position.y + 62.0f;
     sf::Text fullProbe(serifFont, wrappedDialogueText_, 46);
@@ -837,50 +880,56 @@ void Game::renderEventDialogue() {
     quoteText.setPosition({quoteX, quoteY});
     window_.draw(quoteText);
 
-    // Clean memo footer cue (no duplicate Blind Mode hint)
     drawRule(window_, memoL, memo.position.y + memo.size.y - 36.0f, memoW, 1.0f, sf::Color(206, 192, 164, 255));
     const string bottomCue = !isTypewriterFinished()
         ? "Click or press Space to finish line"
-        : ("Choose an order (keys 1-" + to_string(max<size_t>(1, choiceCards_.size())) + ")");
+        : ("Choose an order (keys 1-" + to_string(max<size_t>(1, choiceCards_.size())) + ", or Up/Down + Enter)");
     drawText(window_, bottomCue, uiFont, 12, COLOR_INK_MUTED, memoL, memo.position.y + memo.size.y - 26.0f);
+}
 
-    // Clickable policy memo slips
-    for (const ChoiceCard& card : choiceCards_) {
-        card.draw(window_, assets_, city_, hideChoiceEffects_);
+// Draws the red SIGNED rubber-stamp slam animation cleanly to the left of any requirement pill.
+void Game::renderChoiceStampOverlay() {
+    const ChoiceCard& stampedCard = choiceCards_[*stampedChoiceIdx_];
+    const sf::FloatRect& cardRect = stampedCard.bounds;
+    drawPanel(window_, cardRect, sf::Color::Transparent, COLOR_RED, 2.5f);
+
+    const sf::Texture& stampTex = assets_.getTexture("stamp_signed");
+    const sf::Vector2u stampSize = stampTex.getSize();
+    if (stampSize.x == 0 || stampSize.y == 0) {
+        return;
     }
 
-    // Red SIGNED rubber-stamp slam animation over the chosen card
-    if (stampedChoiceIdx_ && *stampedChoiceIdx_ < choiceCards_.size()) {
-        const ChoiceCard& stampedCard = choiceCards_[*stampedChoiceIdx_];
-        const sf::FloatRect& cardRect = stampedCard.bounds;
-        drawPanel(window_, cardRect, sf::Color::Transparent, COLOR_RED, 2.5f);
-        const bool hasPopGate = (stampedCard.choice.minPopularity > 0);
-        const bool hasResGate = (stampedCard.choice.minReserves > 0);
-        const sf::Texture& stampTex = assets_.getTexture("stamp_signed");
-        const sf::Vector2u stSz = stampTex.getSize();
-        if (stSz.x > 0 && stSz.y > 0) {
-            const float slamT = clamp(stampTimer_ / 0.12f, 0.0f, 1.0f);
-            const float stampEase = 1.0f - (1.0f - slamT) * (1.0f - slamT) * (1.0f - slamT);
-            const float scaleFactor = 1.60f - 0.60f * stampEase;
-            const float targetH = cardRect.size.y * 0.76f;
-            const float baseScale = targetH / static_cast<float>(stSz.y);
-            const float finalScale = baseScale * scaleFactor;
+    const float slamT = clamp(stampTimer_ / 0.12f, 0.0f, 1.0f);
+    const float stampEase = 1.0f - (1.0f - slamT) * (1.0f - slamT) * (1.0f - slamT);
+    const float scaleFactor = 1.60f - 0.60f * stampEase;
+    const float targetH = cardRect.size.y * 0.76f;
+    const float baseScale = targetH / static_cast<float>(stampSize.y);
+    const float finalScale = baseScale * scaleFactor;
+    const float stampDrawW = static_cast<float>(stampSize.x) * baseScale;
 
-            sf::Sprite stamp(stampTex);
-            stamp.setOrigin({static_cast<float>(stSz.x) * 0.5f, static_cast<float>(stSz.y) * 0.5f});
-            stamp.setScale({finalScale, finalScale});
-            stamp.setRotation(sf::degrees(-8.0f));
-            const uint8_t stampAlpha = static_cast<uint8_t>(175 + static_cast<int>(80.0f * stampEase));
-            stamp.setColor(sf::Color(255, 255, 255, stampAlpha));
-            const float stampOffsetX = (hasPopGate && hasResGate) ? 350.0f
-                                     : ((hasPopGate || hasResGate) ? 256.0f : 132.0f);
-            stamp.setPosition({
-                round(cardRect.position.x + cardRect.size.x - stampOffsetX),
-                round(cardRect.position.y + cardRect.size.y * 0.5f)
-            });
-            window_.draw(stamp);
-        }
+    // Measure any right-side requirement pill so the SIGNED stamp sits cleanly to its left without overlapping it.
+    const string gateLabel = buildChoiceGateLabel(stampedCard.choice, city_);
+
+    float rightReserve = 18.0f;
+    if (!gateLabel.empty()) {
+        const sf::Text gateProbe = makeCrispText(assets_.getUiBoldFont(), gateLabel, 12);
+        const float gateTextW = (gateProbe.getLocalBounds().size.x + gateProbe.getLocalBounds().position.x)
+                              * gateProbe.getScale().x;
+        rightReserve += (10.0f + gateTextW + 10.0f) + 18.0f;
     }
+    const float stampOffsetX = min(cardRect.size.x - 100.0f, rightReserve + stampDrawW * 0.5f + 16.0f);
+
+    sf::Sprite stamp(stampTex);
+    stamp.setOrigin({static_cast<float>(stampSize.x) * 0.5f, static_cast<float>(stampSize.y) * 0.5f});
+    stamp.setScale({finalScale, finalScale});
+    stamp.setRotation(sf::degrees(-8.0f));
+    const uint8_t stampAlpha = static_cast<uint8_t>(175 + static_cast<int>(80.0f * stampEase));
+    stamp.setColor(sf::Color(255, 255, 255, stampAlpha));
+    stamp.setPosition({
+        round(cardRect.position.x + cardRect.size.x - stampOffsetX),
+        round(cardRect.position.y + cardRect.size.y * 0.5f)
+    });
+    window_.draw(stamp);
 }
 
 void Game::renderStatusBanner() {

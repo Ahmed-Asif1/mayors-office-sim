@@ -36,17 +36,17 @@ namespace Layout {
     constexpr sf::FloatRect HUD_APPROVAL_BAR({306.0f, 36.0f}, {204.0f, 12.0f});
     constexpr sf::FloatRect HUD_TREASURY_BOX({536.0f, 6.0f}, {284.0f, 48.0f});
     constexpr sf::FloatRect HUD_PERSONAL_BOX({832.0f, 6.0f}, {182.0f, 48.0f});
-    constexpr sf::FloatRect BTN_HUB_HELP({1028.0f, 12.0f}, {36.0f, 36.0f});
-    constexpr sf::FloatRect BTN_HUB_MUTE({1070.0f, 12.0f}, {60.0f, 36.0f});
-    constexpr sf::FloatRect BTN_HUB_FULLSCREEN({1136.0f, 12.0f}, {56.0f, 36.0f});
+    constexpr sf::FloatRect BTN_HUB_HELP({1022.0f, 12.0f}, {34.0f, 36.0f});
+    constexpr sf::FloatRect BTN_HUB_MUTE({1062.0f, 12.0f}, {58.0f, 36.0f});
+    constexpr sf::FloatRect BTN_HUB_FULLSCREEN({1126.0f, 12.0f}, {66.0f, 36.0f});
     constexpr sf::FloatRect BTN_HUB_MENU({1198.0f, 12.0f}, {66.0f, 36.0f});
 
     // Tactile Brass Tax Regulator prop on the mahogany desk (compact so Phone & Newspaper lead)
     constexpr sf::FloatRect DESK_TAX_PROP({396.0f, 460.0f}, {188.0f, 124.0f});
     constexpr sf::FloatRect DESK_TAX_PLATE({384.0f, 588.0f}, {212.0f, 28.0f});
 
-    // Brief "Hot Off the Press" headline & unlock toast strip below the floating HUD popups
-    constexpr sf::FloatRect DESK_TOAST({250.0f, 114.0f}, {780.0f, 38.0f});
+    // Brief "Hot Off the Press" headline & unlock toast strip cleanly below the FloatingPopup band (y = 82..134)
+    constexpr sf::FloatRect DESK_TOAST({250.0f, 144.0f}, {780.0f, 36.0f});
 
     // Bottom desk lip action bar (End Month centered; Bond & Flee appear only when unlocked)
     constexpr sf::FloatRect BTN_BOND({68.0f, 646.0f}, {310.0f, 44.0f});

@@ -23,6 +23,35 @@ void Game::handleEvents() {
 
         if (const auto* moved = event->getIf<sf::Event::MouseMoved>()) {
             mouseWorldPos_ = window_.mapPixelToCoords(moved->position, baseView_);
+            if (screen_ == ScreenState::EVENT_DIALOGUE) {
+                focusedChoiceIdx_.reset();
+            }
+        }
+
+        if (const auto* wheel = event->getIf<sf::Event::MouseWheelScrolled>()) {
+            if (wheel->wheel == sf::Mouse::Wheel::Vertical && !showTutorial_) {
+                if (screen_ == ScreenState::NEWSPAPER_VIEW) {
+                    if (wheel->delta > 0.0f && newspaperPage_ > 0) {
+                        audio_.playSfx("page_flip");
+                        --newspaperPage_;
+                    } else if (wheel->delta < 0.0f && newspaperPage_ < maxNewspaperPage()) {
+                        audio_.playSfx("page_flip");
+                        ++newspaperPage_;
+                    }
+                } else if (screen_ == ScreenState::ARCHIVES_VIEW && !showTrophyTab_ && !inspectedTrophy_) {
+                    if (wheel->delta > 0.0f && archivesPage_ > 0) {
+                        confirmClearArchives_ = false;
+                        audio_.playSfx("page_flip");
+                        --archivesPage_;
+                        rebuildArchivesDeleteButtons();
+                    } else if (wheel->delta < 0.0f && archivesPage_ < maxArchivesPage()) {
+                        confirmClearArchives_ = false;
+                        audio_.playSfx("page_flip");
+                        ++archivesPage_;
+                        rebuildArchivesDeleteButtons();
+                    }
+                }
+            }
         }
 
         if (const auto* entered = event->getIf<sf::Event::TextEntered>()) {
@@ -88,16 +117,18 @@ void Game::handleKeyPressed(const sf::Event::KeyPressed& keyEvent) {
             if (key == sf::Keyboard::Key::Escape) {
                 audio_.playSfx("page_flip");
                 screen_ = ScreenState::OFFICE_HUB;
-            } else if (key == sf::Keyboard::Key::Left && newspaperPage_ > 0) {
+            } else if ((key == sf::Keyboard::Key::Left || key == sf::Keyboard::Key::PageUp) && newspaperPage_ > 0) {
                 audio_.playSfx("page_flip");
                 --newspaperPage_;
-            } else if (key == sf::Keyboard::Key::Right && newspaperPage_ < maxNewspaperPage()) {
+            } else if ((key == sf::Keyboard::Key::Right || key == sf::Keyboard::Key::PageDown) && newspaperPage_ < maxNewspaperPage()) {
                 audio_.playSfx("page_flip");
                 ++newspaperPage_;
             }
             break;
         case ScreenState::ENDING_SCREEN:
-            if (key == sf::Keyboard::Key::Escape) {
+            if (key == sf::Keyboard::Key::Escape ||
+                key == sf::Keyboard::Key::Enter ||
+                key == sf::Keyboard::Key::Space) {
                 returnToMainMenu();
             }
             break;
@@ -110,12 +141,19 @@ void Game::handleKeyPressed(const sf::Event::KeyPressed& keyEvent) {
                     inspectedTrophy_.reset();
                 }
             } else if (key == sf::Keyboard::Key::Escape) {
-                returnToMainMenu();
-            } else if (!showTrophyTab_ && key == sf::Keyboard::Key::Left && archivesPage_ > 0) {
+                if (confirmClearArchives_) {
+                    confirmClearArchives_ = false;
+                    audio_.playSfx("page_flip");
+                } else {
+                    returnToMainMenu();
+                }
+            } else if (!showTrophyTab_ && (key == sf::Keyboard::Key::Left || key == sf::Keyboard::Key::PageUp) && archivesPage_ > 0) {
+                confirmClearArchives_ = false;
                 audio_.playSfx("page_flip");
                 --archivesPage_;
                 rebuildArchivesDeleteButtons();
-            } else if (!showTrophyTab_ && key == sf::Keyboard::Key::Right && archivesPage_ < maxArchivesPage()) {
+            } else if (!showTrophyTab_ && (key == sf::Keyboard::Key::Right || key == sf::Keyboard::Key::PageDown) && archivesPage_ < maxArchivesPage()) {
+                confirmClearArchives_ = false;
                 audio_.playSfx("page_flip");
                 ++archivesPage_;
                 rebuildArchivesDeleteButtons();
@@ -124,6 +162,15 @@ void Game::handleKeyPressed(const sf::Event::KeyPressed& keyEvent) {
         case ScreenState::MAIN_MENU:
             if (key == sf::Keyboard::Key::Escape) {
                 confirmOverwriteMenu_ = false;
+            } else if (key == sf::Keyboard::Key::Enter) {
+                const SaveSlotSummary& sel = slotSummaries_[static_cast<size_t>(selectedSlotId_ - 1)];
+                audio_.playSfx("stamp_thud");
+                if (sel.occupied) {
+                    confirmOverwriteMenu_ = false;
+                    continueTerm();
+                } else {
+                    startNewTerm();
+                }
             }
             break;
     }
@@ -172,11 +219,13 @@ int Game::hitTestTaxNotch(sf::Vector2f pt) const {
     if (!hitArea.contains(pt)) {
         return -1;
     }
-    // Map the active slot span across the brass faceplate into 5 equal click zones.
-    const float slotLeft  = Layout::DESK_TAX_PROP.position.x + Layout::DESK_TAX_PROP.size.x * 0.14f;
-    const float slotRight = Layout::DESK_TAX_PROP.position.x + Layout::DESK_TAX_PROP.size.x * 0.78f;
-    const float norm = (pt.x - slotLeft) / (slotRight - slotLeft);
-    const int idx = static_cast<int>(norm * static_cast<float>(Constants::NUM_TAX_RATES));
+    // The brass faceplate sits left of the wooden box's 3D right side, so the 5 notch centers
+    // run from u = 0.218 to 0.656 (matching renderDeskTaxRegulator()). Rounding picks the nearest
+    // notch symmetrically so clicking Notch 4 (Austerity) never slips back into Notch 3.
+    const float trackLeft  = Layout::DESK_TAX_PROP.position.x + Layout::DESK_TAX_PROP.size.x * 0.218f;
+    const float trackRight = Layout::DESK_TAX_PROP.position.x + Layout::DESK_TAX_PROP.size.x * 0.656f;
+    const float frac = (pt.x - trackLeft) / (trackRight - trackLeft);
+    const int idx = static_cast<int>(round(frac * static_cast<float>(Constants::NUM_TAX_RATES - 1)));
     return (idx < 0) ? 0 : ((idx >= Constants::NUM_TAX_RATES) ? (Constants::NUM_TAX_RATES - 1) : idx);
 }
 
@@ -196,6 +245,14 @@ void Game::handleOfficeHubKey(sf::Keyboard::Key key) {
     if (showOrdersModal_) {
         if (key == sf::Keyboard::Key::Escape || key == sf::Keyboard::Key::O) {
             dismissOrdersModal();
+        } else if ((key == sf::Keyboard::Key::Num1 || key == sf::Keyboard::Key::Numpad1) && city_.canPerformPublicRally()) {
+            onPublicRallyClicked();
+        } else if ((key == sf::Keyboard::Key::Num2 || key == sf::Keyboard::Key::Numpad2) && city_.canPerformBackroomDeal()) {
+            onBackroomDealClicked();
+        } else if ((key == sf::Keyboard::Key::Num3 || key == sf::Keyboard::Key::Numpad3) && city_.canIssueEmergencyBond()) {
+            onEmergencyBondClicked();
+        } else if ((key == sf::Keyboard::Key::Num4 || key == sf::Keyboard::Key::Numpad4) && city_.canFlee()) {
+            onFleeClicked();
         }
         return;
     }
@@ -244,7 +301,7 @@ void Game::handleMainMenuTextEntered(char32_t unicode) {
 // Handles clicks on Save 1/2/3 cards and Main Menu buttons (including inline overwrite confirmation).
 void Game::handleMainMenuClick(sf::Vector2f mousePos) {
     if (showTutorial_) {
-        if (btnCloseTutorial_.contains(mousePos)) {
+        if (btnCloseTutorial_.contains(mousePos) || !Layout::TUTORIAL_MODAL.contains(mousePos)) {
             dismissTutorial();
         }
         return;
@@ -257,9 +314,9 @@ void Game::handleMainMenuClick(sf::Vector2f mousePos) {
             if (selectedSlotId_ != i + 1) {
                 selectedSlotId_ = i + 1;
                 audio_.playSfx("page_flip");
-                const SaveSlotSummary& sum = slotSummaries_[idx];
-                if (sum.occupied && !sum.mayorName.empty()) {
-                    mayorNameInput_ = UIWidgets::sanitizeMayorName(sum.mayorName);
+                const SaveSlotSummary& summary = slotSummaries_[idx];
+                if (summary.occupied && !summary.mayorName.empty()) {
+                    mayorNameInput_ = UIWidgets::sanitizeMayorName(summary.mayorName);
                 }
             }
             return;
@@ -305,14 +362,14 @@ void Game::handleMainMenuClick(sf::Vector2f mousePos) {
 // Handles clicks on the office desk: HUD controls, 4 desk props, Executive Orders modal, and bottom bar.
 void Game::handleOfficeHubClick(sf::Vector2f mousePos) {
     if (showTutorial_) {
-        if (btnCloseTutorial_.contains(mousePos)) {
+        if (btnCloseTutorial_.contains(mousePos) || !Layout::TUTORIAL_MODAL.contains(mousePos)) {
             dismissTutorial();
         }
         return;
     }
 
     if (statementModal_) {
-        if (btnCloseStatement_.contains(mousePos)) {
+        if (btnCloseStatement_.contains(mousePos) || !Layout::STATEMENT_MODAL.contains(mousePos)) {
             dismissStatementModal();
         }
         return;
@@ -332,12 +389,10 @@ void Game::handleOfficeHubClick(sf::Vector2f mousePos) {
             return;
         }
         if (city_.canIssueEmergencyBond() && btnOrdersBond_.contains(mousePos)) {
-            audio_.playSfx("stamp_thud");
             onEmergencyBondClicked();
             return;
         }
         if (city_.canFlee() && btnOrdersFlee_.contains(mousePos)) {
-            audio_.playSfx("stamp_thud");
             onFleeClicked();
             return;
         }
@@ -363,6 +418,12 @@ void Game::handleOfficeHubClick(sf::Vector2f mousePos) {
     if (btnHubMenu_.contains(mousePos)) {
         db_.saveGame(city_);
         returnToMainMenu();
+        return;
+    }
+
+    if (toastTimer_ > 0.0f && Layout::DESK_TOAST.contains(mousePos)) {
+        toastTimer_ = 0.0f;
+        audio_.playSfx("page_flip");
         return;
     }
 
@@ -397,20 +458,22 @@ void Game::handleOfficeHubClick(sf::Vector2f mousePos) {
         return;
     }
 
-    if (!hasPendingCalls() && btnAdvanceMonth_.contains(mousePos)) {
-        audio_.playSfx("stamp_thud");
-        onAdvanceMonthClicked();
+    if (btnAdvanceMonth_.contains(mousePos)) {
+        if (hasPendingCalls()) {
+            openNextTelephoneEvent();
+        } else {
+            audio_.playSfx("stamp_thud");
+            onAdvanceMonthClicked();
+        }
         return;
     }
 
     if (city_.canIssueEmergencyBond() && btnBond_.contains(mousePos)) {
-        audio_.playSfx("stamp_thud");
         onEmergencyBondClicked();
         return;
     }
 
     if (city_.canFlee() && btnFlee_.contains(mousePos)) {
-        audio_.playSfx("stamp_thud");
         onFleeClicked();
         return;
     }
@@ -443,18 +506,45 @@ void Game::handleDialogueClick(sf::Vector2f mousePos) {
 
     // Clicking anywhere else while the caller is still typing finishes the line instantly.
     if (!isTypewriterFinished()) {
-        typewriterChars_ = static_cast<float>(wrappedDialogueText_.getSize());
+        typewriterChars_      = static_cast<float>(wrappedDialogueText_.getSize());
+        typewriterPauseTimer_ = 0.0f;
     }
 }
 
-// Keyboard shortcuts during a phone call: Space/Enter skips typewriter, 1-4 picks a choice, H toggles Blind Mode.
+// Keyboard shortcuts during a phone call: Space/Enter skips typewriter or confirms focused choice,
+// Up/Down moves keyboard focus across unlocked choices, 1-4 picks directly, H toggles Blind Mode.
 void Game::handleDialogueKeyPress(sf::Keyboard::Key key) {
     if (!currentEvent_ || stampedChoiceIdx_) {
         return;
     }
     if (key == sf::Keyboard::Key::Space || key == sf::Keyboard::Key::Enter) {
         if (!isTypewriterFinished()) {
-            typewriterChars_ = static_cast<float>(wrappedDialogueText_.getSize());
+            typewriterChars_      = static_cast<float>(wrappedDialogueText_.getSize());
+            typewriterPauseTimer_ = 0.0f;
+        } else if (focusedChoiceIdx_ && *focusedChoiceIdx_ < choiceCards_.size() &&
+                   choiceCards_[*focusedChoiceIdx_].enabled) {
+            beginChoiceStamp(*focusedChoiceIdx_);
+        }
+        return;
+    }
+    if (key == sf::Keyboard::Key::Up || key == sf::Keyboard::Key::Down) {
+        const size_t total = choiceCards_.size();
+        if (total == 0) {
+            return;
+        }
+        const int step = (key == sf::Keyboard::Key::Down) ? 1 : -1;
+        size_t start = 0;
+        if (focusedChoiceIdx_ && *focusedChoiceIdx_ < total) {
+            start = (*focusedChoiceIdx_ + static_cast<size_t>(static_cast<int>(total) + step)) % total;
+        } else if (step < 0) {
+            start = total - 1;
+        }
+        for (size_t offset = 0; offset < total; ++offset) {
+            const size_t idx = (start + static_cast<size_t>(static_cast<int>(total) + step * static_cast<int>(offset))) % total;
+            if (choiceCards_[idx].enabled) {
+                focusedChoiceIdx_ = idx;
+                break;
+            }
         }
         return;
     }
@@ -478,9 +568,9 @@ void Game::handleDialogueKeyPress(sf::Keyboard::Key key) {
     }
 }
 
-// Handles page flipping and closing on the Newspaper screen.
+// Handles page flipping, closing, and backdrop click-to-close on the Newspaper screen.
 void Game::handleNewspaperClick(sf::Vector2f mousePos) {
-    if (btnCloseNewspaper_.contains(mousePos)) {
+    if (btnCloseNewspaper_.contains(mousePos) || !Layout::NEWSPAPER_SHEET.contains(mousePos)) {
         audio_.playSfx("page_flip");
         screen_ = ScreenState::OFFICE_HUB;
         return;
@@ -504,12 +594,12 @@ void Game::handleEndingClick(sf::Vector2f mousePos) {
         return;
     }
     if (btnEndingArchives_.contains(mousePos)) {
-        openArchives();
+        openArchives(newTrophyUnlocked_);
         return;
     }
 }
 
-// Handles tab switches, trophy modal clicks, pagination, Clear All, and per-row Delete on Archives.
+// Handles tab switches, trophy modal clicks, pagination, 2-step Clear All, and per-row Delete on Archives.
 void Game::handleArchivesClick(sf::Vector2f mousePos) {
     if (inspectedTrophy_) {
         if (btnCloseTrophyModal_.contains(mousePos) || !Layout::TROPHY_MODAL.contains(mousePos)) {
@@ -520,6 +610,7 @@ void Game::handleArchivesClick(sf::Vector2f mousePos) {
     }
 
     if (btnArchivesTabRuns_.contains(mousePos)) {
+        confirmClearArchives_ = false;
         if (showTrophyTab_) {
             audio_.playSfx("page_flip");
             showTrophyTab_ = false;
@@ -527,6 +618,7 @@ void Game::handleArchivesClick(sf::Vector2f mousePos) {
         return;
     }
     if (btnArchivesTabTrophies_.contains(mousePos)) {
+        confirmClearArchives_ = false;
         if (!showTrophyTab_) {
             audio_.playSfx("page_flip");
             showTrophyTab_ = true;
@@ -540,6 +632,7 @@ void Game::handleArchivesClick(sf::Vector2f mousePos) {
     }
 
     if (showTrophyTab_) {
+        confirmClearArchives_ = false;
         for (size_t i = 0; i < 8; ++i) {
             if (trophyCardBounds_[i].contains(mousePos)) {
                 audio_.playSfx("page_flip");
@@ -551,6 +644,12 @@ void Game::handleArchivesClick(sf::Vector2f mousePos) {
     }
 
     if (!pastRunsCache_.empty() && btnArchivesClear_.contains(mousePos)) {
+        if (!confirmClearArchives_) {
+            confirmClearArchives_ = true;
+            audio_.playSfx("page_flip");
+            return;
+        }
+        confirmClearArchives_ = false;
         audio_.playSfx("stamp_thud");
         db_.clearAllPastRuns();
         pastRunsCache_.clear();
@@ -559,6 +658,9 @@ void Game::handleArchivesClick(sf::Vector2f mousePos) {
         rebuildArchivesDeleteButtons();
         return;
     }
+
+    confirmClearArchives_ = false;
+
     if (archivesPage_ > 0 && btnArchivesPrev_.contains(mousePos)) {
         audio_.playSfx("page_flip");
         --archivesPage_;

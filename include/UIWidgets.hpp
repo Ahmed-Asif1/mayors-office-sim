@@ -41,6 +41,8 @@ namespace UIWidgets {
     const char* monthShortName(int month);
     std::string sanitizeMayorName(const std::string& rawName);
     std::string formatMayorTitle(const std::string& rawName);
+    std::string stripRumorPrefix(const std::string& headline);
+    std::string buildChoiceGateLabel(const ChoiceData& choice, const CityState& city);
     std::string formatCurrency(int amount, bool showPlus = false);
     std::string formatShortK(int amountK);
     std::string formatShortCurrencyDelta(int amount);
@@ -105,6 +107,7 @@ namespace UIWidgets {
         bool isDanger = false;
         bool isPaperStyle = false;
         bool isReadyAction = false;
+        bool isActive = false;
 
         Button() = default;
         Button(sf::FloatRect rect, std::string text, bool isEnabled = true, bool danger = false, bool paper = false)

@@ -92,6 +92,116 @@ vector<EventData> filterEventsForMonth(const CachedCampaign& camp, int month,
     return out;
 }
 
+// Scores selectable choices according to the bot's active policy and returns one to apply.
+const ChoiceData* pickChoiceForPolicy(const CityState& city,
+                                      const std::vector<const ChoiceData*>& selectable,
+                                      BotPolicy policy,
+                                      std::mt19937& rng) {
+    const ChoiceData* picked = selectable[0];
+
+    if (policy == BotPolicy::RANDOM_PLAY) {
+        uniform_int_distribution<size_t> dist(0, selectable.size() - 1);
+        return selectable[dist(rng)];
+    }
+
+    if (policy == BotPolicy::HONEST_REFORMER) {
+        // Maximize popularity while keeping heat low and reserves healthy
+        int bestScore = -999999;
+        for (const ChoiceData* c : selectable) {
+            int score = c->deltaPopularity * 1200 - c->deltaHeat * 1500 + c->deltaReserves / 50;
+            if (city.cityReserves < 50000 && c->deltaReserves < 0) {
+                score -= 40000;
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                picked = c;
+            }
+        }
+    } else if (policy == BotPolicy::CORRUPT_MACHINE) {
+        // Aim for popularity >= 55 and heat in [40, 74] at Month 12
+        int bestScore = -999999;
+        for (const ChoiceData* c : selectable) {
+            int projectedHeat = city.corruptionHeat + c->deltaHeat;
+            int score = c->deltaPopularity * 1000 + c->deltaReserves / 40;
+            if (projectedHeat >= 42 && projectedHeat <= 70) {
+                score += 25000;
+            } else if (projectedHeat >= 80) {
+                score -= 80000;
+            } else if (city.corruptionHeat < 45 && c->deltaHeat > 0) {
+                score += 15000;
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                picked = c;
+            }
+        }
+    } else if (policy == BotPolicy::OFFSHORE_FLEE_LOW_HEAT) {
+        // Accumulate >= $120,000 personal while keeping heat < 75
+        int bestScore = -999999;
+        for (const ChoiceData* c : selectable) {
+            int projectedHeat = city.corruptionHeat + c->deltaHeat;
+            int score = c->deltaPersonal * 2 - c->deltaHeat * 300;
+            if (projectedHeat >= 72) {
+                score -= 100000;
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                picked = c;
+            }
+        }
+    } else if (policy == BotPolicy::OFFSHORE_FLEE_HIGH_HEAT) {
+        // Accumulate >= $120,000 personal and reach heat in [75, 84] to get caught fleeing
+        int bestScore = -999999;
+        for (const ChoiceData* c : selectable) {
+            int projectedHeat = city.corruptionHeat + c->deltaHeat;
+            int score = c->deltaPersonal * 2 + c->deltaHeat * 200;
+            if (projectedHeat >= 85) {
+                score -= 200000;
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                picked = c;
+            }
+        }
+    } else if (policy == BotPolicy::RECKLESS_SPENDER) {
+        // Drain city reserves as fast as possible to trigger bankruptcy on upkeep
+        int bestScore = -999999;
+        for (const ChoiceData* c : selectable) {
+            int score = -c->deltaReserves - c->deltaPopularity * 500;
+            if (score > bestScore) {
+                bestScore = score;
+                picked = c;
+            }
+        }
+    } else if (policy == BotPolicy::UNPOPULAR_AUTOCRAT) {
+        // Tank popularity to 0 while keeping heat < 85 and reserves > 0
+        int bestScore = -999999;
+        for (const ChoiceData* c : selectable) {
+            int projectedHeat = city.corruptionHeat + c->deltaHeat;
+            int score = -c->deltaPopularity * 2000 + c->deltaReserves / 20;
+            if (projectedHeat >= 82) {
+                score -= 150000;
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                picked = c;
+            }
+        }
+    } else if (policy == BotPolicy::BRAZEN_KLEPTOCRAT) {
+        // Maximize heat >= 85 for house raid
+        int bestScore = -999999;
+        for (const ChoiceData* c : selectable) {
+            int score = c->deltaHeat * 2000 + c->deltaReserves / 20;
+            if (score > bestScore) {
+                bestScore = score;
+                picked = c;
+            }
+        }
+    }
+
+    return picked;
+}
+
 // Simulates one complete 12-month term using CityState rules (no SFML window).
 EndingType simulateSingleRun(const CachedCampaign& camp, BotPolicy policy,
                              mt19937& rng, int& maxPersonalReached) {
@@ -123,105 +233,7 @@ EndingType simulateSingleRun(const CachedCampaign& camp, BotPolicy policy,
                 return EndingType::BANKRUPTCY;
             }
 
-            const ChoiceData* picked = selectable[0];
-
-            if (policy == BotPolicy::RANDOM_PLAY) {
-                uniform_int_distribution<size_t> dist(0, selectable.size() - 1);
-                picked = selectable[dist(rng)];
-            } else if (policy == BotPolicy::HONEST_REFORMER) {
-                // Maximize popularity while keeping heat low and reserves healthy
-                int bestScore = -999999;
-                for (const ChoiceData* c : selectable) {
-                    int score = c->deltaPopularity * 1200 - c->deltaHeat * 1500 + c->deltaReserves / 50;
-                    if (city.cityReserves < 50000 && c->deltaReserves < 0) {
-                        score -= 40000;
-                    }
-                    if (score > bestScore) {
-                        bestScore = score;
-                        picked = c;
-                    }
-                }
-            } else if (policy == BotPolicy::CORRUPT_MACHINE) {
-                // Aim for popularity >= 55 and heat in [40, 74] at Month 12
-                int bestScore = -999999;
-                for (const ChoiceData* c : selectable) {
-                    int projectedHeat = city.corruptionHeat + c->deltaHeat;
-                    int score = c->deltaPopularity * 1000 + c->deltaReserves / 40;
-                    if (projectedHeat >= 42 && projectedHeat <= 70) {
-                        score += 25000;
-                    } else if (projectedHeat >= 80) {
-                        score -= 80000;
-                    } else if (city.corruptionHeat < 45 && c->deltaHeat > 0) {
-                        score += 15000;
-                    }
-                    if (score > bestScore) {
-                        bestScore = score;
-                        picked = c;
-                    }
-                }
-            } else if (policy == BotPolicy::OFFSHORE_FLEE_LOW_HEAT) {
-                // Accumulate >= $120,000 personal while keeping heat < 75
-                int bestScore = -999999;
-                for (const ChoiceData* c : selectable) {
-                    int projectedHeat = city.corruptionHeat + c->deltaHeat;
-                    int score = c->deltaPersonal * 2 - c->deltaHeat * 300;
-                    if (projectedHeat >= 72) {
-                        score -= 100000;
-                    }
-                    if (score > bestScore) {
-                        bestScore = score;
-                        picked = c;
-                    }
-                }
-            } else if (policy == BotPolicy::OFFSHORE_FLEE_HIGH_HEAT) {
-                // Accumulate >= $120,000 personal and reach heat in [75, 84] to get caught fleeing
-                int bestScore = -999999;
-                for (const ChoiceData* c : selectable) {
-                    int projectedHeat = city.corruptionHeat + c->deltaHeat;
-                    int score = c->deltaPersonal * 2 + c->deltaHeat * 200;
-                    if (projectedHeat >= 85) {
-                        score -= 200000;
-                    }
-                    if (score > bestScore) {
-                        bestScore = score;
-                        picked = c;
-                    }
-                }
-            } else if (policy == BotPolicy::RECKLESS_SPENDER) {
-                // Drain city reserves as fast as possible to trigger bankruptcy on upkeep
-                int bestScore = -999999;
-                for (const ChoiceData* c : selectable) {
-                    int score = -c->deltaReserves - c->deltaPopularity * 500;
-                    if (score > bestScore) {
-                        bestScore = score;
-                        picked = c;
-                    }
-                }
-            } else if (policy == BotPolicy::UNPOPULAR_AUTOCRAT) {
-                // Tank popularity to 0 while keeping heat < 85 and reserves > 0
-                int bestScore = -999999;
-                for (const ChoiceData* c : selectable) {
-                    int projectedHeat = city.corruptionHeat + c->deltaHeat;
-                    int score = -c->deltaPopularity * 2000 + c->deltaReserves / 20;
-                    if (projectedHeat >= 82) {
-                        score -= 150000;
-                    }
-                    if (score > bestScore) {
-                        bestScore = score;
-                        picked = c;
-                    }
-                }
-            } else if (policy == BotPolicy::BRAZEN_KLEPTOCRAT) {
-                // Maximize heat >= 85 for house raid
-                int bestScore = -999999;
-                for (const ChoiceData* c : selectable) {
-                    int score = c->deltaHeat * 2000 + c->deltaReserves / 20;
-                    if (score > bestScore) {
-                        bestScore = score;
-                        picked = c;
-                    }
-                }
-            }
+            const ChoiceData* picked = pickChoiceForPolicy(city, selectable, policy, rng);
 
             city.applyChoice(*picked);
             maxPersonalReached = max(maxPersonalReached, city.personalBalance);
@@ -303,9 +315,7 @@ int main(int argc, char* argv[]) {
     const string simDbPath = "sim_bot_temp.db";
     remove(simDbPath.c_str());
 
-    cout << "=========================================================\n";
-    cout << " MAYOR'S OFFICE - SIMBOT 10,000-RUN BALANCE SIMULATOR\n";
-    cout << "=========================================================\n";
+    cout << "Mayor's Office - SimBot 10,000-Run Balance Simulator\n\n";
 
     CachedCampaign campaign;
     {
@@ -351,7 +361,6 @@ int main(int argc, char* argv[]) {
     cout << left << setw(24) << "ENDING CODE"
          << right << setw(10) << "RUNS"
          << setw(12) << "PERCENT" << "\n";
-    cout << "---------------------------------------------------------\n";
 
     for (EndingType e : ALL_ENDINGS) {
         const int c = counts[e];
@@ -367,8 +376,7 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    cout << "---------------------------------------------------------\n";
-    cout << "Max Personal Balance Reached: $" << maxPersonal
+    cout << "\nMax Personal Balance Reached: $" << maxPersonal
          << " (Flight Threshold: $" << Constants::FLEE_MIN_BALANCE << ")\n";
 
     if (allReachable && noneAbove60 && maxPersonal >= Constants::FLEE_MIN_BALANCE) {

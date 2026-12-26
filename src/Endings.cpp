@@ -1,6 +1,7 @@
 // Stores the short code, newspaper headline, epilogue story, photo caption, verdict tag,
 // category, unlock hint, and contextual twist lines for all 8 endings.
 #include "Endings.hpp"
+#include "Constants.hpp"
 
 using namespace std;
 
@@ -128,7 +129,7 @@ string buildContextualEpilogue(EndingType type, int popularity, int reserves,
 
     switch (type) {
         case EndingType::BANKRUPTCY:
-            if (heat >= 60) {
+            if (heat >= Constants::HEAT_CRISIS_MUSIC_THRESHOLD) {
                 story += " State auditors also found federal kickback trails, and marshals waited by the side door.";
             } else if (flags.contains("bond_issued")) {
                 story += " The emergency bailout loan bought a few extra weeks, then buried the ledger under interest.";
@@ -138,7 +139,7 @@ string buildContextualEpilogue(EndingType type, int popularity, int reserves,
             break;
 
         case EndingType::VOTED_OUT_EARLY:
-            if (heat >= 60) {
+            if (heat >= Constants::HEAT_CRISIS_MUSIC_THRESHOLD) {
                 story += " Voters beat the federal grand jury by days; prosecutors filed charges before the desk cleared.";
             } else if (flags.contains("protest_crackdown")) {
                 story += " Photos of the Civic Square sweep hung on every precinct wall as recall ballots opened.";
@@ -154,9 +155,9 @@ string buildContextualEpilogue(EndingType type, int popularity, int reserves,
                 story += " Plumbers and federal agents pulled wet voucher strips straight out of the basement drain.";
             } else if (mobTies) {
                 story += " Wiretaps from Don Moretti's waterfront crew sealed the conspiracy counts.";
-            } else if (personal >= 120000) {
+            } else if (personal >= Constants::FLEE_MIN_BALANCE) {
                 story += " Marshals froze the offshore charter account minutes before the Mayor reached the strip.";
-            } else if (popularity <= 20) {
+            } else if (popularity <= Constants::CRISIS_APPROVAL_THRESHOLD) {
                 story += " Crowds lined the marble steps cheering as agents walked the Mayor out.";
             }
             break;
@@ -166,7 +167,7 @@ string buildContextualEpilogue(EndingType type, int popularity, int reserves,
                 story += " Back home, reporters traced the offshore wire straight to waterfront and casino kickbacks.";
             } else if (flags.contains("water_coverup")) {
                 story += " The Mayor cleared the coast hours before South Ward lab sheets hit the front page.";
-            } else if (reserves <= 30000) {
+            } else if (reserves <= Constants::CRISIS_TREASURY_THRESHOLD) {
                 story += " City Hall was left nearly broke while the charter crossed the coast.";
             }
             break;
@@ -176,7 +177,7 @@ string buildContextualEpilogue(EndingType type, int popularity, int reserves,
                 story += " Turning over Moretti's dock ledgers did not erase the rest of the Mayor's paper trail.";
             } else if (mobTies) {
                 story += " Don Moretti's port brokers cut deals with prosecutors before sunrise.";
-            } else if (popularity <= 25) {
+            } else if (popularity <= Constants::CRISIS_APPROVAL_THRESHOLD) {
                 story += " Angry taxpayers packed the courthouse steps as bail was denied.";
             }
             break;
@@ -186,13 +187,13 @@ string buildContextualEpilogue(EndingType type, int popularity, int reserves,
                 story += " Shielding the finance clerk turned a late-October leak into the campaign's finest hour.";
             } else if (flags.contains("open_press") || flags.contains("union_ally")) {
                 story += " Open ledgers and loyal union halls turned Election Night into a landmark sweep.";
-            } else if (reserves >= 150000) {
+            } else if (reserves >= Constants::START_RESERVES) {
                 story += " Bond raters praised the strong city surplus heading into Term Two.";
             }
             break;
 
         case EndingType::CORRUPT_REELECTION:
-            if (heat >= 65) {
+            if (heat >= Constants::HEAT_CRISIS_MUSIC_THRESHOLD) {
                 story += " Federal prosecutors watched the victory speech from across the street, sharpening subpoenas.";
             } else if (flags.contains("protest_crackdown")) {
                 story += " Downtown precincts stayed quiet behind police barricades while ward captains counted ballots.";
@@ -202,7 +203,7 @@ string buildContextualEpilogue(EndingType type, int popularity, int reserves,
             break;
 
         case EndingType::VOTED_OUT_ELECTION:
-            if (heat >= 45) {
+            if (heat >= Constants::HEAT_CORRUPT_ELECTION_MIN) {
                 story += " Losing the vote was only the start; the incoming Mayor promised to hand the ledgers to federal agents.";
             } else if (flags.contains("bond_issued")) {
                 story += " Voters never forgave the steep bailout bond and the monthly debt drain that followed.";

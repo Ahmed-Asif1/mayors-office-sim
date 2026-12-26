@@ -36,11 +36,11 @@ static float measureTextWidth(const string& str, const sf::Font& font, unsigned 
 // Centers the text in the box. We subtract the scaled bounds offset because SFML text
 // does not start at (0, 0) relative to its position, and crisp text uses a 0.5x scale.
 static void centerTextInRect(sf::Text& text, sf::FloatRect rect) {
-    const sf::FloatRect tb = text.getLocalBounds();
-    const sf::Vector2f sc  = text.getScale();
+    const sf::FloatRect textBounds = text.getLocalBounds();
+    const sf::Vector2f scale       = text.getScale();
     text.setPosition({
-        round(rect.position.x + (rect.size.x - tb.size.x * sc.x) * 0.5f - tb.position.x * sc.x),
-        round(rect.position.y + (rect.size.y - tb.size.y * sc.y) * 0.5f - tb.position.y * sc.y)
+        round(rect.position.x + (rect.size.x - textBounds.size.x * scale.x) * 0.5f - textBounds.position.x * scale.x),
+        round(rect.position.y + (rect.size.y - textBounds.size.y * scale.y) * 0.5f - textBounds.position.y * scale.y)
     });
 }
 
@@ -96,6 +96,15 @@ string formatMayorTitle(const string& rawName) {
         return "Office of the Mayor";
     }
     return "Mayor " + cleaned;
+}
+
+// Strips the internal "[INVESTIGATIVE DESK] " prefix stored on rumor headlines.
+string stripRumorPrefix(const string& headline) {
+    const string prefix = "[INVESTIGATIVE DESK] ";
+    if (headline.starts_with(prefix)) {
+        return headline.substr(prefix.size());
+    }
+    return headline;
 }
 
 // Formats thousands for chart labels, e.g. 150 -> "$150k", -10 -> "-$10k".
@@ -191,12 +200,12 @@ void fitTextToWidth(sf::Text& text, float maxWidth, unsigned int minSize) {
     if (maxWidth <= 0.0f) {
         return;
     }
-    const float sx = text.getScale().x;
-    const unsigned int step = (sx < 0.75f) ? 2u : 1u;
-    const unsigned int scaledMin = (sx < 0.75f) ? (minSize * 2u) : minSize;
+    const float scaleX = text.getScale().x;
+    const unsigned int step = (scaleX < 0.75f) ? 2u : 1u;
+    const unsigned int scaledMin = (scaleX < 0.75f) ? (minSize * 2u) : minSize;
     auto currentWidth = [&]() {
         const sf::FloatRect b = text.getLocalBounds();
-        return (b.size.x + b.position.x) * sx;
+        return (b.size.x + b.position.x) * scaleX;
     };
 
     unsigned int size = text.getCharacterSize();
@@ -241,10 +250,10 @@ void drawCenteredText(sf::RenderTarget& target, const string& str,
     if (maxWidth > 0.0f) {
         fitTextToWidth(text, maxWidth, 10);
     }
-    const sf::FloatRect b = text.getLocalBounds();
-    const float sx = text.getScale().x;
+    const sf::FloatRect bounds = text.getLocalBounds();
+    const float scaleX = text.getScale().x;
     text.setPosition({
-        round(centerX - (b.size.x * 0.5f + b.position.x) * sx),
+        round(centerX - (bounds.size.x * 0.5f + bounds.position.x) * scaleX),
         round(y)
     });
     target.draw(text);
@@ -270,10 +279,10 @@ void drawRightText(sf::RenderTarget& target, const string& str,
                    const sf::Font& font, unsigned int size, sf::Color color,
                    float rightX, float y) {
     sf::Text text = makeCrispText(font, str, size, color);
-    const sf::FloatRect b = text.getLocalBounds();
-    const float sx = text.getScale().x;
+    const sf::FloatRect bounds = text.getLocalBounds();
+    const float scaleX = text.getScale().x;
     text.setPosition({
-        round(rightX - (b.size.x + b.position.x) * sx),
+        round(rightX - (bounds.size.x + bounds.position.x) * scaleX),
         round(y)
     });
     target.draw(text);
@@ -366,6 +375,10 @@ void Button::draw(sf::RenderTarget& target, const sf::Font& font, unsigned int c
             fill = sf::Color(220, 212, 192, 255);
             outline = sf::Color(162, 148, 126, 255);
             textColor = sf::Color(142, 132, 114, 255);
+        } else if (isActive) {
+            fill = hovered ? sf::Color(60, 44, 34, 255) : sf::Color(46, 34, 26, 255);
+            outline = COLOR_RED;
+            textColor = COLOR_GOLD_TEXT;
         } else if (isReadyAction) {
             fill = hovered ? sf::Color(36, 114, 58, 255) : sf::Color(28, 92, 46, 255);
             outline = hovered ? sf::Color(20, 62, 32, 255) : sf::Color(22, 70, 36, 255);
@@ -407,7 +420,7 @@ void Button::draw(sf::RenderTarget& target, const sf::Font& font, unsigned int c
         }
     }
 
-    drawPanel(target, bounds, fill, outline, (hovered || isReadyAction) && enabled ? 2.0f : 1.5f);
+    drawPanel(target, bounds, fill, outline, (hovered || isReadyAction || isActive) && enabled ? 2.0f : 1.5f);
 
     const float padX = 12.0f;
     sf::Text text = makeCrispText(font, label, charSize, textColor);
@@ -422,14 +435,14 @@ static float drawInlineStat(sf::RenderTarget& target, AssetManager& assets,
                             sf::Color textCol, float x, float y, float rowHeight,
                             unsigned int fontSize, bool muted) {
     const sf::Font& uiBold = assets.getUiBoldFont();
-    const float iconSize = rowHeight - 2.0f;
+    const float iconDim = rowHeight - 2.0f;
     const sf::Texture& tex = assets.getTexture(iconKey);
-    const sf::Vector2u sz = tex.getSize();
-    if (sz.x > 0 && sz.y > 0) {
-        const float sc = iconSize / static_cast<float>(max(sz.x, sz.y));
+    const sf::Vector2u texSize = tex.getSize();
+    if (texSize.x > 0 && texSize.y > 0) {
+        const float iconScale = iconDim / static_cast<float>(max(texSize.x, texSize.y));
         sf::Sprite spr(tex);
-        spr.setScale({sc, sc});
-        spr.setPosition({round(x), round(y + (rowHeight - static_cast<float>(sz.y) * sc) * 0.5f)});
+        spr.setScale({iconScale, iconScale});
+        spr.setPosition({round(x), round(y + (rowHeight - static_cast<float>(texSize.y) * iconScale) * 0.5f)});
         if (muted) {
             spr.setColor(sf::Color(180, 174, 162, 165));
         }
@@ -437,21 +450,120 @@ static float drawInlineStat(sf::RenderTarget& target, AssetManager& assets,
     }
 
     sf::Text txt = makeCrispText(uiBold, label, fontSize, textCol);
-    const sf::FloatRect tb = txt.getLocalBounds();
-    const sf::Vector2f sc  = txt.getScale();
+    const sf::FloatRect textBounds = txt.getLocalBounds();
+    const sf::Vector2f textScale   = txt.getScale();
     txt.setPosition({
-        round(x + iconSize + 5.0f),
-        round(y + (rowHeight - tb.size.y * sc.y) * 0.5f - tb.position.y * sc.y)
+        round(x + iconDim + 5.0f),
+        round(y + (rowHeight - textBounds.size.y * textScale.y) * 0.5f - textBounds.position.y * textScale.y)
     });
     target.draw(txt);
-    return iconSize + 5.0f + (tb.size.x + tb.position.x) * sc.x;
+    return iconDim + 5.0f + (textBounds.size.x + textBounds.position.x) * textScale.x;
+}
+
+// Builds a short requirement or affordability tag for a ChoiceCard's right-hand badge.
+string buildChoiceGateLabel(const ChoiceData& choice, const CityState& city) {
+    vector<string> reqParts;
+    if (choice.minPopularity > 0) reqParts.push_back(to_string(choice.minPopularity) + "% Approval");
+    if (choice.minReserves > 0)   reqParts.push_back(formatShortK(choice.minReserves / 1000) + " Treasury");
+
+    const bool requirementsMet = city.meetsRequirements(choice);
+    vector<string> gates;
+    if (!reqParts.empty()) {
+        string req = (requirementsMet ? "Min: " : "Needs ") + reqParts[0];
+        for (size_t i = 1; i < reqParts.size(); ++i) {
+            req += ", " + reqParts[i];
+        }
+        gates.push_back(move(req));
+    }
+    if (city.cityReserves + choice.deltaReserves <= 0 && choice.deltaReserves < 0) {
+        gates.push_back("Too costly");
+    }
+
+    string gateLabel;
+    for (size_t i = 0; i < gates.size(); ++i) {
+        if (i > 0) gateLabel += "  |  ";
+        gateLabel += gates[i];
+    }
+    return gateLabel;
+}
+
+// Draws the inline stat delta row (approval, treasury, personal cash) under a ChoiceCard's title.
+static void drawChoiceStatRow(sf::RenderTarget& target, AssetManager& assets,
+                              const ChoiceData& choice, bool enabled,
+                              float startX, float rowY, bool compact) {
+    const sf::Font& uiFont = assets.getUiFont();
+    const float statH = compact ? 20.0f : 22.0f;
+    const unsigned int statFont = compact ? 13 : 14;
+    const float statGap = 20.0f;
+    float curX = startX;
+    bool anyStat = false;
+
+    const sf::Color goldInk(134, 84, 14, 255);
+    const sf::Color muteInk(122, 114, 102, 255);
+
+    if (choice.deltaPopularity != 0) {
+        anyStat = true;
+        const bool pos = (choice.deltaPopularity > 0);
+        const string lbl = (pos ? "+" : "") + to_string(choice.deltaPopularity) + "%";
+        curX += drawInlineStat(target, assets, "icon_approval", lbl,
+                               enabled ? (pos ? COLOR_GREEN : COLOR_RED) : muteInk,
+                               curX, rowY, statH, statFont, !enabled) + statGap;
+    }
+    if (choice.deltaReserves != 0) {
+        anyStat = true;
+        const bool pos = (choice.deltaReserves > 0);
+        const string lbl = formatShortCurrencyDelta(choice.deltaReserves);
+        curX += drawInlineStat(target, assets, "icon_treasury", lbl,
+                               enabled ? (pos ? COLOR_GREEN : COLOR_RED) : muteInk,
+                               curX, rowY, statH, statFont, !enabled) + statGap;
+    }
+    if (choice.deltaPersonal != 0) {
+        anyStat = true;
+        const bool pos = (choice.deltaPersonal > 0);
+        const string lbl = formatShortCurrencyDelta(choice.deltaPersonal);
+        curX += drawInlineStat(target, assets, "icon_personal", lbl,
+                               enabled ? (pos ? goldInk : COLOR_RED) : muteInk,
+                               curX, rowY, statH, statFont, !enabled) + statGap;
+    }
+    if (!anyStat) {
+        drawText(target, "No immediate stat change", uiFont, 13, COLOR_INK_MUTED, curX, rowY + 2.0f);
+    }
+}
+
+// Draws the requirement / lock pill aligned to the right edge of a ChoiceCard.
+static void drawChoiceGateBadge(sf::RenderTarget& target, AssetManager& assets,
+                                sf::FloatRect bounds, const string& gateLabel, bool enabled) {
+    const sf::Font& uiBold = assets.getUiBoldFont();
+    const float rightPad = 18.0f;
+    const float badgeH = 26.0f;
+    const float badgeY = round(bounds.position.y + (bounds.size.y - badgeH) * 0.5f);
+    const float textW  = measureTextWidth(gateLabel, uiBold, 12);
+    const float iconW  = enabled ? 0.0f : 20.0f;
+    const float badgeW = 10.0f + iconW + textW + 10.0f;
+    const float badgeX = round(bounds.position.x + bounds.size.x - rightPad - badgeW);
+
+    drawPanel(target, sf::FloatRect({badgeX, badgeY}, {badgeW, badgeH}),
+              enabled ? sf::Color(232, 224, 204, 255) : sf::Color(240, 220, 216, 255),
+              enabled ? sf::Color(168, 152, 122, 255) : sf::Color(186, 108, 102, 255), 1.0f);
+
+    if (!enabled) {
+        drawFittedSprite(target, assets.getTexture("icon_lock"),
+                         sf::FloatRect({badgeX + 6.0f, badgeY + 4.0f}, {18.0f, 18.0f}), 0.0f);
+    }
+    sf::Text gTxt = makeCrispText(uiBold, gateLabel, 12, enabled ? COLOR_INK_MUTED : COLOR_RED);
+    const sf::FloatRect gateBounds = gTxt.getLocalBounds();
+    const float scaleY = gTxt.getScale().y;
+    gTxt.setPosition({
+        round(badgeX + 10.0f + iconW),
+        round(badgeY + (badgeH - gateBounds.size.y * scaleY) * 0.5f - gateBounds.position.y * scaleY)
+    });
+    target.draw(gTxt);
 }
 
 // Draws a 1950s typed policy memo strip: numbered tab, crisp choice text,
 // clean inline stat cues underneath, and Blind Mode (omits stat row & centers text).
 void ChoiceCard::draw(sf::RenderTarget& target, AssetManager& assets, const CityState& city,
                       bool hideEffects) const {
-    const sf::Font& uiFont = assets.getUiFont();
     const sf::Font& uiBold = assets.getUiBoldFont();
 
     sf::Color paperFill(242, 234, 214, 255);
@@ -490,115 +602,33 @@ void ChoiceCard::draw(sf::RenderTarget& target, AssetManager& assets, const City
     centerTextInRect(numTxt, sf::FloatRect(bounds.position, {indexColW, bounds.size.y}));
     target.draw(numTxt);
 
-    // Build concise requirement label if this option is gated or unaffordable
-    vector<string> reqParts;
-    if (choice.minPopularity > 0) reqParts.push_back(to_string(choice.minPopularity) + "% Approval");
-    if (choice.minReserves > 0)   reqParts.push_back(formatShortK(choice.minReserves / 1000) + " Treasury");
-
-    vector<string> gates;
-    if (!reqParts.empty()) {
-        string req = "Needs " + reqParts[0];
-        for (size_t i = 1; i < reqParts.size(); ++i) {
-            req += ", " + reqParts[i];
-        }
-        gates.push_back(move(req));
-    }
-    if (city.cityReserves + choice.deltaReserves <= 0 && choice.deltaReserves < 0) {
-        gates.push_back("Too costly");
-    }
-
-    string gateLabel;
-    for (size_t i = 0; i < gates.size(); ++i) {
-        if (i > 0) gateLabel += "  |  ";
-        gateLabel += gates[i];
-    }
-
+    const string gateLabel = buildChoiceGateLabel(choice, city);
     const bool compact = (bounds.size.y <= 72.0f);
     const float textStartX = bounds.position.x + indexColW + 18.0f;
-    const float rightPad   = 18.0f;
-    const float gateBlockW = gateLabel.empty() ? 0.0f : (measureTextWidth(gateLabel, uiBold, 12) + (enabled ? 24.0f : 44.0f));
+    const float gateBlockW = gateLabel.empty()
+        ? 0.0f
+        : (measureTextWidth(gateLabel, uiBold, 12) + (enabled ? 24.0f : 44.0f));
+    const float maxTitleW = bounds.size.x - indexColW - 36.0f - gateBlockW;
 
     if (hideEffects) {
-        const float availW = bounds.size.x - indexColW - 36.0f - gateBlockW;
         sf::Text titleTxt = makeCrispText(uiBold, choice.choiceText, compact ? 16 : 18, titleInk);
-        fitTextToWidth(titleTxt, availW, 12);
-        const sf::FloatRect tb = titleTxt.getLocalBounds();
-        const float sy = titleTxt.getScale().y;
+        fitTextToWidth(titleTxt, maxTitleW, 12);
+        const sf::FloatRect textBounds = titleTxt.getLocalBounds();
+        const float scaleY = titleTxt.getScale().y;
         titleTxt.setPosition({
             round(textStartX),
-            round(bounds.position.y + (bounds.size.y - tb.size.y * sy) * 0.5f - tb.position.y * sy)
+            round(bounds.position.y + (bounds.size.y - textBounds.size.y * scaleY) * 0.5f - textBounds.position.y * scaleY)
         });
         target.draw(titleTxt);
     } else {
-        const float maxTitleW = bounds.size.x - indexColW - 36.0f - gateBlockW;
         drawText(target, choice.choiceText, uiBold, compact ? 16 : 18, titleInk,
                  textStartX, bounds.position.y + (compact ? 9.0f : 13.0f), maxTitleW);
-
-        // Clean inline icon + colored value row (zero nested pill boxes)
-        const float statH    = compact ? 20.0f : 22.0f;
-        const float statY    = bounds.position.y + (compact ? 38.0f : 48.0f);
-        const unsigned int statFont = compact ? 13 : 14;
-        const float statGap  = 20.0f;
-        float curX = textStartX;
-        bool anyStat = false;
-
-        const sf::Color goldInk(134, 84, 14, 255);
-        const sf::Color muteInk(122, 114, 102, 255);
-
-        if (choice.deltaPopularity != 0) {
-            anyStat = true;
-            const bool pos = (choice.deltaPopularity > 0);
-            const string lbl = (pos ? "+" : "") + to_string(choice.deltaPopularity) + "%";
-            curX += drawInlineStat(target, assets, "icon_approval", lbl,
-                                   enabled ? (pos ? COLOR_GREEN : COLOR_RED) : muteInk,
-                                   curX, statY, statH, statFont, !enabled) + statGap;
-        }
-        if (choice.deltaReserves != 0) {
-            anyStat = true;
-            const bool pos = (choice.deltaReserves > 0);
-            const string lbl = formatShortCurrencyDelta(choice.deltaReserves);
-            curX += drawInlineStat(target, assets, "icon_treasury", lbl,
-                                   enabled ? (pos ? COLOR_GREEN : COLOR_RED) : muteInk,
-                                   curX, statY, statH, statFont, !enabled) + statGap;
-        }
-        if (choice.deltaPersonal != 0) {
-            anyStat = true;
-            const bool pos = (choice.deltaPersonal > 0);
-            const string lbl = formatShortCurrencyDelta(choice.deltaPersonal);
-            curX += drawInlineStat(target, assets, "icon_personal", lbl,
-                                   enabled ? (pos ? goldInk : COLOR_RED) : muteInk,
-                                   curX, statY, statH, statFont, !enabled) + statGap;
-        }
-        if (!anyStat) {
-            drawText(target, "No immediate stat change", uiFont, 13, COLOR_INK_MUTED, curX, statY + 2.0f);
-        }
+        drawChoiceStatRow(target, assets, choice, enabled,
+                          textStartX, bounds.position.y + (compact ? 38.0f : 48.0f), compact);
     }
 
-    // Requirement / Lock stamp cleanly aligned on the right
     if (!gateLabel.empty()) {
-        const float badgeH = 26.0f;
-        const float badgeY = round(bounds.position.y + (bounds.size.y - badgeH) * 0.5f);
-        const float textW  = measureTextWidth(gateLabel, uiBold, 12);
-        const float iconW  = enabled ? 0.0f : 20.0f;
-        const float badgeW = 10.0f + iconW + textW + 10.0f;
-        const float badgeX = round(bounds.position.x + bounds.size.x - rightPad - badgeW);
-
-        drawPanel(target, sf::FloatRect({badgeX, badgeY}, {badgeW, badgeH}),
-                  enabled ? sf::Color(232, 224, 204, 255) : sf::Color(240, 220, 216, 255),
-                  enabled ? sf::Color(168, 152, 122, 255) : sf::Color(186, 108, 102, 255), 1.0f);
-
-        if (!enabled) {
-            drawFittedSprite(target, assets.getTexture("icon_lock"),
-                             sf::FloatRect({badgeX + 6.0f, badgeY + 4.0f}, {18.0f, 18.0f}), 0.0f);
-        }
-        sf::Text gTxt = makeCrispText(uiBold, gateLabel, 12, enabled ? COLOR_INK_MUTED : COLOR_RED);
-        const sf::FloatRect gb = gTxt.getLocalBounds();
-        const float sy = gTxt.getScale().y;
-        gTxt.setPosition({
-            round(badgeX + 10.0f + iconW),
-            round(badgeY + (badgeH - gb.size.y * sy) * 0.5f - gb.position.y * sy)
-        });
-        target.draw(gTxt);
+        drawChoiceGateBadge(target, assets, bounds, gateLabel, enabled);
     }
 }
 

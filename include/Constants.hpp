@@ -73,9 +73,11 @@ namespace Constants {
     // Dialogue pacing, audio volumes (0..100), and tactile feedback timings
     constexpr float MUSIC_VOLUME             = 38.0f; // Background music level (lower so it stays calm under dialogue)
     constexpr float SFX_VOLUME               = 62.0f; // Master sound effects level (individual loud SFX scale down in AudioManager)
-    constexpr float TYPEWRITER_CHARS_PER_SEC = 76.0f;
+    constexpr float TYPEWRITER_CHARS_PER_SEC = 45.0f; // Dialogue reveal speed: lower = slower, higher = faster
     constexpr float STAMP_ANIM_DURATION      = 0.36f;
     constexpr float POPUP_LIFETIME_SECONDS   = 1.6f;
+    constexpr float DESK_TOAST_SECONDS       = 2.0f;
+    constexpr float DESK_TOAST_URGENT_SECONDS = 3.0f;
 
     // Heat levels that trigger newspaper rumor warnings
     constexpr int RUMOR_TIERS[] = { 20, 40, 60, 75 };

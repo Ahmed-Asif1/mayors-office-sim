@@ -72,12 +72,15 @@ void AudioManager::setSfxVolume(float volume) {
     sfxVolume_ = clamp(volume, 0.0f, 100.0f);
 }
 
-// Mutes or unmutes both music and sound effects.
+// Mutes or unmutes both music and sound effects (gives a subtle clock tick on unmute).
 void AudioManager::setMuted(bool muted) {
+    const bool wasMuted = muted_;
     muted_ = muted;
     applyMusicVolume();
     if (muted_) {
         stopAllSfx();
+    } else if (wasMuted) {
+        playSfx("clock_tick", 0.75f);
     }
 }
 
@@ -99,12 +102,14 @@ bool AudioManager::startTrackImmediate(const string& key, const string& path, fl
 }
 
 // Starts a looping track, or queues a fade-out into it if another track is playing.
-void AudioManager::playMusic(const string& file) {
+void AudioManager::playMusic(const string& file, float fadeOutDuration) {
     const string resolved = resolveAudioPath(file);
     if (resolved.empty()) {
         cerr << "[AudioManager] Music track not found for '" << file << "' (skipping playback).\n";
         return;
     }
+
+    fadeOutDuration_ = max(0.05f, fadeOutDuration);
 
     // Already playing this track, so cancel any fade-out in progress.
     if (resolved == currentMusicPath_ && music_.getStatus() == sf::Music::Status::Playing) {
@@ -136,11 +141,10 @@ void AudioManager::update(float dt) {
         return;
     }
 
-    constexpr float FADE_OUT_DURATION = 0.55f;
-    constexpr float FADE_IN_DURATION  = 0.80f;
+    constexpr float FADE_IN_DURATION = 0.80f;
 
     if (fadeState_ == FadeState::FADING_OUT) {
-        currentVolume_ = max(0.0f, currentVolume_ - (musicVolume_ / FADE_OUT_DURATION) * dt);
+        currentVolume_ = max(0.0f, currentVolume_ - (musicVolume_ / fadeOutDuration_) * dt);
         applyMusicVolume();
 
         if (currentVolume_ <= 0.01f) {

@@ -30,6 +30,10 @@ Game::Game()
     unlockedEndingsCache_ = db_.getUnlockedEndings();
     initButtonsAndBounds();
 
+    cursorArrow_ = sf::Cursor::createFromSystem(sf::Cursor::Type::Arrow);
+    cursorHand_  = sf::Cursor::createFromSystem(sf::Cursor::Type::Hand);
+    cursorText_  = sf::Cursor::createFromSystem(sf::Cursor::Type::Text);
+
     audio_.playMusic("menu_theme.ogg");
 }
 
@@ -230,6 +234,7 @@ void Game::createWindow(bool fullscreen) {
     }
 
     window_.setFramerateLimit(Constants::FRAME_RATE);
+    currentCursorType_ = sf::Cursor::Type::Arrow;
     const sf::Vector2u actualSize = window_.getSize();
     applyLetterboxView(actualSize.x, actualSize.y);
     // Paint dark walnut immediately so Windows never flashes a white frame before assets load.
@@ -241,9 +246,9 @@ void Game::createWindow(bool fullscreen) {
 void Game::applyWindowIcon() {
     if (assets_.hasTextureFile("city_hall_seal")) {
         const sf::Image sealImg = assets_.getTexture("city_hall_seal").copyToImage();
-        const sf::Vector2u sz = sealImg.getSize();
-        if (sz.x > 0 && sz.y > 0) {
-            window_.setIcon(sz, sealImg.getPixelsPtr());
+        const sf::Vector2u sealSize = sealImg.getSize();
+        if (sealSize.x > 0 && sealSize.y > 0) {
+            window_.setIcon(sealSize, sealImg.getPixelsPtr());
         }
     }
 }
@@ -373,6 +378,8 @@ void Game::update(float dt) {
             updateArchives();
             break;
     }
+
+    updateMouseCursor();
 }
 
 // Updates main menu button labels and layout based on whether the selected save is occupied.
@@ -427,50 +434,62 @@ void Game::updateMainMenu() {
 void Game::updateOfficeHub() {
     btnHubMute_.label       = audio_.isMuted() ? "Muted" : "Mute";
     btnHubMute_.isDanger    = audio_.isMuted();
-    btnHubFullscreen_.label = isFullscreen_ ? "Win" : "Full";
+    btnHubFullscreen_.label = isFullscreen_ ? "Window" : "Full";
 
     if (showTutorial_ || statementModal_ || showOrdersModal_) {
-        phoneHotspot_.hovered     = false;
-        ordersHotspot_.hovered    = false;
-        newsHotspot_.hovered      = false;
-        btnAdvanceMonth_.hovered  = false;
-        btnFlee_.hovered          = false;
-        btnBond_.hovered          = false;
-        btnHubHelp_.hovered       = false;
-        btnHubMute_.hovered       = false;
-        btnHubFullscreen_.hovered = false;
-        btnHubMenu_.hovered       = false;
-        if (showTutorial_) {
-            btnCloseTutorial_.label = (city_.currentMonth == 1 && city_.eventsCompletedInMonth == 0) ? "Start Term" : "Got It";
-            btnCloseTutorial_.updateHover(mouseWorldPos_);
-        } else if (statementModal_) {
-            btnCloseStatement_.updateHover(mouseWorldPos_);
-        } else {
-            btnOrdersRally_.enabled = city_.canPerformPublicRally();
-            btnOrdersDeal_.enabled  = city_.canPerformBackroomDeal();
-            btnOrdersBond_.enabled  = city_.canIssueEmergencyBond();
-            btnOrdersFlee_.enabled  = city_.canFlee();
-
-            if (!city_.canUseDeskAction()) {
-                const string cdLabel = "Cooldown (" + to_string(city_.deskActionCooldown) + " mo)";
-                btnOrdersRally_.label = cdLabel;
-                btnOrdersDeal_.label  = cdLabel;
-            } else {
-                btnOrdersRally_.label = city_.canPerformPublicRally()
-                    ? "Hold Public Rally"
-                    : ("Needs > " + UIWidgets::formatShortK(Constants::RALLY_COST / 1000) + " Treasury");
-                btnOrdersDeal_.label  = "Cut Backroom Deal";
-            }
-
-            btnOrdersRally_.updateHover(mouseWorldPos_);
-            btnOrdersDeal_.updateHover(mouseWorldPos_);
-            btnOrdersBond_.updateHover(mouseWorldPos_);
-            btnOrdersFlee_.updateHover(mouseWorldPos_);
-            btnCloseOrders_.updateHover(mouseWorldPos_);
-        }
+        updateOfficeModals();
         return;
     }
+    updateOfficeDeskProps();
+}
 
+// Clears desk hover states and updates active modal controls (Tutorial, Monthly Ledger, or Orders).
+void Game::updateOfficeModals() {
+    phoneHotspot_.hovered     = false;
+    ordersHotspot_.hovered    = false;
+    newsHotspot_.hovered      = false;
+    btnAdvanceMonth_.hovered  = false;
+    btnFlee_.hovered          = false;
+    btnBond_.hovered          = false;
+    btnHubHelp_.hovered       = false;
+    btnHubMute_.hovered       = false;
+    btnHubFullscreen_.hovered = false;
+    btnHubMenu_.hovered       = false;
+
+    if (showTutorial_) {
+        btnCloseTutorial_.label = (city_.currentMonth == 1 && city_.eventsCompletedInMonth == 0) ? "Start Term" : "Got It";
+        btnCloseTutorial_.updateHover(mouseWorldPos_);
+    } else if (statementModal_) {
+        btnCloseStatement_.updateHover(mouseWorldPos_);
+    } else {
+        const bool rallyReady     = city_.canPerformPublicRally();
+        btnOrdersRally_.enabled       = rallyReady;
+        btnOrdersRally_.isReadyAction = rallyReady;
+        btnOrdersDeal_.enabled        = city_.canPerformBackroomDeal();
+        btnOrdersBond_.enabled        = city_.canIssueEmergencyBond();
+        btnOrdersFlee_.enabled        = city_.canFlee();
+
+        if (!city_.canUseDeskAction()) {
+            const string cdLabel = "Cooldown (" + to_string(city_.deskActionCooldown) + " mo)";
+            btnOrdersRally_.label = cdLabel;
+            btnOrdersDeal_.label  = cdLabel;
+        } else {
+            btnOrdersRally_.label = rallyReady
+                ? "Hold Public Rally"
+                : ("Needs > " + UIWidgets::formatShortK(Constants::RALLY_COST / 1000) + " Treasury");
+            btnOrdersDeal_.label  = "Cut Backroom Deal";
+        }
+
+        btnOrdersRally_.updateHover(mouseWorldPos_);
+        btnOrdersDeal_.updateHover(mouseWorldPos_);
+        btnOrdersBond_.updateHover(mouseWorldPos_);
+        btnOrdersFlee_.updateHover(mouseWorldPos_);
+        btnCloseOrders_.updateHover(mouseWorldPos_);
+    }
+}
+
+// Updates desk prop badges, hover highlights, and bottom action bar state.
+void Game::updateOfficeDeskProps() {
     const int totalCalls = targetEventsForCurrentQueue();
     const int remainingCalls = max(0, totalCalls - city_.eventsCompletedInMonth);
     const bool hasCallsLeft = (remainingCalls > 0);
@@ -517,14 +536,16 @@ void Game::updateOfficeHub() {
     newsHotspot_.caption     = "Newspaper (N)";
     newsHotspot_.hovered     = newsHotspot_.contains(mouseWorldPos_);
 
-    btnAdvanceMonth_.enabled       = !hasCallsLeft;
+    btnAdvanceMonth_.enabled       = true;
     btnAdvanceMonth_.isReadyAction = !hasCallsLeft;
-    if (btnAdvanceMonth_.enabled) {
+    if (hasCallsLeft) {
+        btnAdvanceMonth_.label = "Answer Phone: Call "
+                               + to_string(city_.eventsCompletedInMonth + 1) + " of "
+                               + to_string(totalCalls) + " (P)";
+    } else {
         btnAdvanceMonth_.label = (city_.currentMonth >= Constants::MAX_MONTHS)
             ? "Go to Election Night"
             : ("End " + string(UIWidgets::monthName(city_.currentMonth)));
-    } else {
-        btnAdvanceMonth_.label = "Answer Phone First";
     }
     btnAdvanceMonth_.updateHover(mouseWorldPos_);
 
@@ -552,17 +573,40 @@ void Game::updateDialogue(float dt) {
     dialogueOpenTimer_ += dt;
 
     if (!isTypewriterFinished()) {
-        typewriterChars_ = min(
-            static_cast<float>(wrappedDialogueText_.getSize()),
-            typewriterChars_ + dt * Constants::TYPEWRITER_CHARS_PER_SEC
-        );
-        // Play a soft typewriter key tap every 7 non-space characters while the caller speaks.
-        const size_t visibleNow = static_cast<size_t>(typewriterChars_);
-        if (visibleNow >= lastTypewriterTickChar_ + 7 && visibleNow > 0 && visibleNow <= wrappedDialogueText_.getSize()) {
-            const char32_t ch = wrappedDialogueText_[visibleNow - 1];
-            if (ch != U' ' && ch != U'\n') {
-                audio_.playSfx("typewriter_tick");
-                lastTypewriterTickChar_ = visibleNow;
+        if (typewriterPauseTimer_ > 0.0f) {
+            typewriterPauseTimer_ = max(0.0f, typewriterPauseTimer_ - dt);
+        } else {
+            const size_t prevVisible = static_cast<size_t>(typewriterChars_);
+            const size_t totalSize   = wrappedDialogueText_.getSize();
+            typewriterChars_ = min(
+                static_cast<float>(totalSize),
+                typewriterChars_ + dt * Constants::TYPEWRITER_CHARS_PER_SEC
+            );
+            const size_t visibleNow = static_cast<size_t>(typewriterChars_);
+
+            bool playedTickThisFrame = false;
+            for (size_t i = prevVisible; i < visibleNow && i < totalSize; ++i) {
+                const char32_t ch = wrappedDialogueText_[i];
+                if (ch != U' ' && ch != U'\n' && ch != U'\r') {
+                    ++typewriterNonSpaceCount_;
+                    if (!playedTickThisFrame && (typewriterNonSpaceCount_ % 5 == 0)) {
+                        audio_.playSfx("typewriter_tick");
+                        playedTickThisFrame = true;
+                    }
+                }
+                if (i + 1 < totalSize) {
+                    if (ch == U',' || ch == U';' || ch == U':') {
+                        typewriterChars_ = static_cast<float>(i + 1);
+                        typewriterPauseTimer_ = 0.06f;
+                        break;
+                    }
+                    const bool isEllipsisMid = (ch == U'.' && wrappedDialogueText_[i + 1] == U'.');
+                    if (!isEllipsisMid && (ch == U'.' || ch == U'?' || ch == U'!')) {
+                        typewriterChars_ = static_cast<float>(i + 1);
+                        typewriterPauseTimer_ = 0.12f;
+                        break;
+                    }
+                }
             }
         }
     }
@@ -579,8 +623,8 @@ void Game::updateDialogue(float dt) {
         return;
     }
 
-    // Countdown timed Urgent crisis calls while the player decides
-    if (currentEvent_->isUrgent) {
+    // Hold urgent timer while caller is still typing (up to a 1.8s reading grace cap)
+    if (currentEvent_->isUrgent && (isTypewriterFinished() || dialogueOpenTimer_ >= 1.8f)) {
         urgentTimer_ -= dt;
         // Tick a soft pocket-watch click once per second during the final 5 seconds.
         const int secLeft = static_cast<int>(ceil(urgentTimer_));
@@ -595,8 +639,11 @@ void Game::updateDialogue(float dt) {
         }
     }
 
-    for (UIWidgets::ChoiceCard& card : choiceCards_) {
-        card.hovered = card.enabled && card.contains(mouseWorldPos_);
+    const bool useKeyFocus = focusedChoiceIdx_ && *focusedChoiceIdx_ < choiceCards_.size()
+                          && choiceCards_[*focusedChoiceIdx_].enabled;
+    for (size_t i = 0; i < choiceCards_.size(); ++i) {
+        UIWidgets::ChoiceCard& card = choiceCards_[i];
+        card.hovered = card.enabled && (useKeyFocus ? (*focusedChoiceIdx_ == i) : card.contains(mouseWorldPos_));
     }
     btnDialoguePreview_.label = hideChoiceEffects_ ? "Blind Mode (H): On" : "Blind Mode (H): Off";
     btnDialoguePreview_.updateHover(mouseWorldPos_);
@@ -606,8 +653,11 @@ void Game::updateDialogue(float dt) {
 void Game::updateArchives() {
     btnArchivesTabRuns_.label     = "Past Terms (" + to_string(pastRunsCache_.size()) + ")";
     btnArchivesTabTrophies_.label = "Trophies (" + to_string(unlockedEndingsCache_.size()) + "/8)";
-    btnArchivesTabRuns_.isReadyAction     = !showTrophyTab_;
-    btnArchivesTabTrophies_.isReadyAction = showTrophyTab_;
+    btnArchivesTabRuns_.isReadyAction     = false;
+    btnArchivesTabTrophies_.isReadyAction = false;
+    btnArchivesTabRuns_.isActive          = !showTrophyTab_;
+    btnArchivesTabTrophies_.isActive      = showTrophyTab_;
+    btnArchivesClear_.label               = confirmClearArchives_ ? "Confirm Clear?" : "Clear All History";
 
     if (inspectedTrophy_) {
         btnArchivesTabRuns_.hovered = btnArchivesTabTrophies_.hovered = false;
@@ -645,6 +695,98 @@ void Game::updateArchives() {
 
     for (auto& [runId, btn] : archiveDeleteButtons_) {
         btn.updateHover(mouseWorldPos_);
+    }
+}
+
+bool Game::isOfficeCursorHand() const {
+    if (statementModal_) {
+        return btnCloseStatement_.hovered;
+    }
+    if (showOrdersModal_) {
+        return btnOrdersRally_.hovered || btnOrdersDeal_.hovered || btnOrdersBond_.hovered ||
+               btnOrdersFlee_.hovered || btnCloseOrders_.hovered;
+    }
+    return phoneHotspot_.hovered || ordersHotspot_.hovered || newsHotspot_.hovered ||
+           btnAdvanceMonth_.hovered || btnBond_.hovered || btnFlee_.hovered ||
+           btnHubHelp_.hovered || btnHubMute_.hovered || btnHubFullscreen_.hovered ||
+           btnHubMenu_.hovered || hitTestTaxNotch(mouseWorldPos_) >= 0 ||
+           (toastTimer_ > 0.0f && Layout::DESK_TOAST.contains(mouseWorldPos_)) ||
+           (city_.canFlee() && Layout::HUD_PERSONAL_BOX.contains(mouseWorldPos_));
+}
+
+bool Game::isArchivesCursorHand() const {
+    if (inspectedTrophy_) {
+        return btnCloseTrophyModal_.hovered;
+    }
+    if (btnArchivesTabRuns_.hovered || btnArchivesTabTrophies_.hovered || btnArchivesBack_.hovered) {
+        return true;
+    }
+    if (showTrophyTab_) {
+        for (const sf::FloatRect& card : trophyCardBounds_) {
+            if (card.contains(mouseWorldPos_)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    if (btnArchivesPrev_.hovered || btnArchivesNext_.hovered || btnArchivesClear_.hovered) {
+        return true;
+    }
+    for (const auto& entry : archiveDeleteButtons_) {
+        if (entry.second.hovered) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Updates the native OS cursor (Hand over clickable items, Text over name input, Arrow otherwise).
+void Game::updateMouseCursor() {
+    sf::Cursor::Type desired = sf::Cursor::Type::Arrow;
+
+    if (showTutorial_) {
+        if (btnCloseTutorial_.hovered) desired = sf::Cursor::Type::Hand;
+    } else if (screen_ == ScreenState::MAIN_MENU) {
+        if (btnContinue_.hovered || btnNewTerm_.hovered || btnHowToPlay_.hovered ||
+            btnTogglePreview_.hovered || btnArchives_.hovered || btnExit_.hovered) {
+            desired = sf::Cursor::Type::Hand;
+        } else if (any_of(slotCardBounds_.begin(), slotCardBounds_.end(),
+                          [this](const sf::FloatRect& card) { return card.contains(mouseWorldPos_); })) {
+            desired = sf::Cursor::Type::Hand;
+        } else if (Layout::MENU_NAME_BOX.contains(mouseWorldPos_)) {
+            desired = sf::Cursor::Type::Text;
+        }
+    } else if (screen_ == ScreenState::OFFICE_HUB) {
+        if (isOfficeCursorHand()) desired = sf::Cursor::Type::Hand;
+    } else if (screen_ == ScreenState::EVENT_DIALOGUE && !stampedChoiceIdx_) {
+        if (btnDialoguePreview_.hovered ||
+            any_of(choiceCards_.begin(), choiceCards_.end(),
+                   [this](const UIWidgets::ChoiceCard& c) { return c.enabled && c.contains(mouseWorldPos_); })) {
+            desired = sf::Cursor::Type::Hand;
+        }
+    } else if (screen_ == ScreenState::NEWSPAPER_VIEW) {
+        if (btnNewsPrev_.hovered || btnNewsNext_.hovered || btnCloseNewspaper_.hovered) {
+            desired = sf::Cursor::Type::Hand;
+        }
+    } else if (screen_ == ScreenState::ENDING_SCREEN) {
+        if (btnEndingMenu_.hovered || btnEndingArchives_.hovered) {
+            desired = sf::Cursor::Type::Hand;
+        }
+    } else if (screen_ == ScreenState::ARCHIVES_VIEW && isArchivesCursorHand()) {
+        desired = sf::Cursor::Type::Hand;
+    }
+
+    if (desired == currentCursorType_) {
+        return;
+    }
+
+    const optional<sf::Cursor>* targetCursor = &cursorArrow_;
+    if (desired == sf::Cursor::Type::Hand)      targetCursor = &cursorHand_;
+    else if (desired == sf::Cursor::Type::Text) targetCursor = &cursorText_;
+
+    if (*targetCursor) {
+        window_.setMouseCursor(**targetCursor);
+        currentCursorType_ = desired;
     }
 }
 
@@ -702,10 +844,12 @@ void Game::openNewspaper() {
 }
 
 // Loads all finished runs and unlocked endings from SQLite and opens the Archives screen.
-void Game::openArchives() {
+void Game::openArchives(bool startOnTrophies) {
     audio_.stopAllSfx();
     audio_.playSfx("page_flip");
     confirmOverwriteMenu_ = false;
+    confirmClearArchives_ = false;
+    showTrophyTab_        = startOnTrophies;
     inspectedTrophy_.reset();
     pastRunsCache_        = db_.getPastRuns();
     unlockedEndingsCache_ = db_.getUnlockedEndings();
@@ -720,6 +864,8 @@ void Game::returnToMainMenu() {
     showTutorial_ = false;
     showOrdersModal_ = false;
     confirmOverwriteMenu_ = false;
+    confirmClearArchives_ = false;
+    newTrophyUnlocked_ = false;
     inspectedTrophy_.reset();
     stampedChoiceIdx_.reset();
     popups_.clear();
@@ -783,6 +929,7 @@ void Game::startNewTerm() {
     breakingNewsBadge_ = false;
     currentEvent_.reset();
     ending_ = EndingType::NONE;
+    newTrophyUnlocked_ = false;
     statusBanner_.clear();
 
     refreshSlotSummaries();
@@ -829,6 +976,7 @@ void Game::continueTerm() {
     breakingNewsBadge_ = false;
     currentEvent_.reset();
     ending_ = EndingType::NONE;
+    newTrophyUnlocked_ = false;
     statusBanner_.clear();
 
     updateMusicForState();
@@ -860,19 +1008,23 @@ void Game::openNextTelephoneEvent() {
         23,
         Layout::DIALOGUE_MEMO_SHEET.size.x - 84.0f
     ));
-    dialogueOpenTimer_      = 0.0f;
-    typewriterChars_        = 0.0f;
-    lastTypewriterTickChar_ = 0;
-    urgentTimer_            = currentEvent_->isUrgent ? Constants::URGENT_CALL_SECONDS : 0.0f;
-    lastUrgentTickSec_      = 6;
+    dialogueOpenTimer_       = 0.0f;
+    typewriterChars_         = 0.0f;
+    typewriterPauseTimer_    = 0.0f;
+    typewriterNonSpaceCount_ = 0;
+    urgentTimer_             = currentEvent_->isUrgent ? Constants::URGENT_CALL_SECONDS : 0.0f;
+    // Start at 6 so the final 5-second countdown (5, 4, 3, 2, 1) ticks once per second without repeating earlier seconds.
+    lastUrgentTickSec_       = 6;
+    focusedChoiceIdx_.reset();
     stampedChoiceIdx_.reset();
-    stampTimer_             = 0.0f;
+    stampTimer_              = 0.0f;
 
-    // Switch music during high-stakes Prosecutor or timed Urgent calls for extra tension.
+    // Switch music during high-stakes Prosecutor or timed Urgent calls (faster fade-out on urgent calls).
+    const float fadeOutSec = currentEvent_->isUrgent ? 0.20f : 0.55f;
     if (currentEvent_->portraitKey == "prosecutor") {
-        audio_.playMusic("prosecutor_theme.ogg");
+        audio_.playMusic("prosecutor_theme.ogg", fadeOutSec);
     } else if (currentEvent_->isUrgent) {
-        audio_.playMusic("urgent_call.ogg");
+        audio_.playMusic("urgent_call.ogg", fadeOutSec);
     }
     if (currentEvent_->isUrgent) {
         // Immediate watch-tick cue so the 15s countdown registers while urgent music fades in.
@@ -907,9 +1059,11 @@ void Game::beginChoiceStamp(size_t choiceIdx) {
     if (!currentEvent_ || stampedChoiceIdx_ || choiceIdx >= currentEvent_->choices.size()) {
         return;
     }
-    typewriterChars_  = static_cast<float>(wrappedDialogueText_.getSize());
-    stampedChoiceIdx_ = choiceIdx;
-    stampTimer_       = 0.0f;
+    typewriterChars_      = static_cast<float>(wrappedDialogueText_.getSize());
+    typewriterPauseTimer_ = 0.0f;
+    focusedChoiceIdx_.reset();
+    stampedChoiceIdx_     = choiceIdx;
+    stampTimer_           = 0.0f;
     audio_.playSfx("stamp_thud");
     triggerScreenShake(3.0f, 0.14f);
 }
@@ -988,23 +1142,19 @@ void Game::onChoiceSelected(const ChoiceData& choice) {
         if (!couldFleeBefore && city_.canFlee()) {
             showDeskToast("FLIGHT READY",
                           "$120k stashed! Click Flee Country below or Personal Cash above.",
-                          true, 4.5f);
+                          true, Constants::DESK_TOAST_URGENT_SECONDS);
         } else if (!couldBondBefore && city_.canIssueEmergencyBond()) {
             showDeskToast("BOND UNLOCKED",
                           "Treasury low! Emergency Bond ready below or in Orders (O).",
-                          true, 4.2f);
-        } else if (!newsCache_.empty() && newsCache_.front().eventId < 0 && newsCache_.front().eventId != -99) {
-            string rumorLine = newsCache_.front().headline;
-            const string prefix = "[INVESTIGATIVE DESK] ";
-            if (rumorLine.starts_with(prefix)) {
-                rumorLine = rumorLine.substr(prefix.size());
-            }
-            showDeskToast("BREAKING RUMOR", rumorLine, true, 4.0f);
+                          true, Constants::DESK_TOAST_URGENT_SECONDS);
+        } else if (!newsCache_.empty() && newsCache_.front().eventId < 0) {
+            showDeskToast("BREAKING RUMOR", UIWidgets::stripRumorPrefix(newsCache_.front().headline),
+                          true, Constants::DESK_TOAST_URGENT_SECONDS);
         } else if (!chosenHeadline.empty()) {
-            showDeskToast("HOT OFF THE PRESS", chosenHeadline, false, 3.2f);
+            showDeskToast("HOT OFF THE PRESS", chosenHeadline, false, Constants::DESK_TOAST_SECONDS);
         }
-        if (hasPendingCalls() && nextCallIsUrgent_) {
-            audio_.playSfx("phone_ring");
+        if (hasPendingCalls()) {
+            audio_.playSfx("phone_ring", nextCallIsUrgent_ ? 1.0f : 0.70f);
         }
         screen_ = ScreenState::OFFICE_HUB;
     }
@@ -1041,9 +1191,9 @@ void Game::onUrgentCallTimedOut() {
     updateMusicForState();
 
     if (!checkAndTriggerImmediateEnding()) {
-        showDeskToast("CRISIS LINE DROPPED", timeoutLog.newsHeadline, true, 3.8f);
-        if (hasPendingCalls() && nextCallIsUrgent_) {
-            audio_.playSfx("phone_ring");
+        showDeskToast("CRISIS LINE DROPPED", timeoutLog.newsHeadline, true, Constants::DESK_TOAST_URGENT_SECONDS);
+        if (hasPendingCalls()) {
+            audio_.playSfx("phone_ring", nextCallIsUrgent_ ? 1.0f : 0.70f);
         }
         screen_ = ScreenState::OFFICE_HUB;
     }
@@ -1074,9 +1224,10 @@ void Game::onPublicRallyClicked() {
     spawnStatPopups(city_.popularity - prevPop, city_.cityReserves - prevRes, 0);
     updateMusicForState();
     if (!couldBondBefore && city_.canIssueEmergencyBond()) {
-        showDeskToast("BOND UNLOCKED", "Treasury low! Emergency Bond ready below or in Orders (O).", true, 4.2f);
+        showDeskToast("BOND UNLOCKED", "Treasury low! Emergency Bond ready below or in Orders (O).",
+                      true, Constants::DESK_TOAST_URGENT_SECONDS);
     } else {
-        showDeskToast("HOT OFF THE PRESS", rallyLog.newsHeadline, false, 3.2f);
+        showDeskToast("HOT OFF THE PRESS", rallyLog.newsHeadline, false, Constants::DESK_TOAST_SECONDS);
     }
 }
 
@@ -1105,16 +1256,13 @@ void Game::onBackroomDealClicked() {
         if (!couldFleeBefore && city_.canFlee()) {
             showDeskToast("FLIGHT READY",
                           "$120k stashed! Click Flee Country below or Personal Cash above.",
-                          true, 4.5f);
-        } else if (!newsCache_.empty() && newsCache_.front().eventId < 0 && newsCache_.front().eventId != -99) {
-            string rumorLine = newsCache_.front().headline;
-            const string prefix = "[INVESTIGATIVE DESK] ";
-            if (rumorLine.starts_with(prefix)) {
-                rumorLine = rumorLine.substr(prefix.size());
-            }
-            showDeskToast("BREAKING RUMOR", rumorLine, true, 4.0f);
+                          true, Constants::DESK_TOAST_URGENT_SECONDS);
+        } else if (!newsCache_.empty() && newsCache_.front().eventId < 0) {
+            showDeskToast("BREAKING RUMOR", UIWidgets::stripRumorPrefix(newsCache_.front().headline),
+                          true, Constants::DESK_TOAST_URGENT_SECONDS);
         } else {
-            showDeskToast("BACKROOM DEAL", "+$12,000 moved quietly into your personal account.", false, 3.2f);
+            showDeskToast("BACKROOM DEAL", "+$12,000 moved quietly into your personal account.",
+                          false, Constants::DESK_TOAST_SECONDS);
         }
     }
 }
@@ -1125,7 +1273,7 @@ void Game::onAdvanceMonthClicked() {
     const int prevPop          = city_.popularity;
     const int prevRes          = city_.cityReserves;
     const bool couldBondBefore = city_.canIssueEmergencyBond();
-    const MonthlyStatement stmt = city_.advanceMonth();
+    const MonthlyStatement statement = city_.advanceMonth();
 
     // Record the chart point before checking endings so the graph includes the final month.
     db_.recordHistoryPoint(city_.slotId, completedMonth,
@@ -1150,9 +1298,10 @@ void Game::onAdvanceMonthClicked() {
     updateMusicForState();
     toastTimer_ = 0.0f;
     if (!couldBondBefore && city_.canIssueEmergencyBond()) {
-        showDeskToast("BOND UNLOCKED", "Treasury dropped below $20k. Emergency Bond ready below or in Orders (O).", true, 4.5f);
+        showDeskToast("BOND UNLOCKED", "Treasury dropped below $20k. Emergency Bond ready below or in Orders (O).",
+                      true, Constants::DESK_TOAST_URGENT_SECONDS);
     }
-    statementModal_ = stmt;
+    statementModal_ = statement;
     audio_.playSfx("page_flip");
 }
 
@@ -1164,6 +1313,7 @@ void Game::onEmergencyBondClicked() {
         return;
     }
     showOrdersModal_ = false;
+    audio_.playSfx("stamp_thud");
 
     ChoiceData bondLog;
     bondLog.deltaPopularity = Constants::BOND_POPULARITY_PENALTY;
@@ -1182,7 +1332,7 @@ void Game::onEmergencyBondClicked() {
     triggerScreenShake(4.0f, 0.22f);
     updateMusicForState();
     if (!checkAndTriggerImmediateEnding()) {
-        showDeskToast("HOT OFF THE PRESS", bondLog.newsHeadline, true, 3.6f);
+        showDeskToast("HOT OFF THE PRESS", bondLog.newsHeadline, true, Constants::DESK_TOAST_URGENT_SECONDS);
     }
 }
 
@@ -1192,6 +1342,7 @@ void Game::onFleeClicked() {
         return;
     }
     showOrdersModal_ = false;
+    audio_.playSfx("stamp_thud");
     db_.recordHistoryPoint(city_.slotId, city_.currentMonth,
                            city_.popularity, city_.cityReserves, city_.personalBalance);
     const EndingType flightEnding = city_.evaluateFlightEnding();
@@ -1202,6 +1353,9 @@ void Game::onFleeClicked() {
 void Game::triggerEnding(EndingType ending, int monthsSurvived) {
     ending_ = ending;
     endingMonthsSurvived_ = monthsSurvived;
+
+    // Check before recordPastRun() so we know whether this ending is a brand-new trophy unlock.
+    newTrophyUnlocked_ = !db_.getUnlockedEndings().contains(endingInfo(ending_).code);
 
     // Load news and chart history before deleting the save slot, because ON DELETE CASCADE wipes them.
     newsCache_    = db_.getAllNews(city_.slotId);

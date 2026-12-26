@@ -1,13 +1,8 @@
 BEGIN TRANSACTION;
 
--- ============================================================================
--- EVENTS (48 Events across 12 Months: 26 Core + 22 Chained / Urgent Arcs)
--- Naming convention: event_id = month * 100 + sequence_order
--- Portrait keys:
---   Core: treasurer, secretary, police_chief, activist, mayor
---   Expansion: judge, union_boss, editor, mob_boss, council_speaker, prosecutor, developer
--- is_urgent: 1 marks a 15-second timed crisis call (16 total; core urgent in Months 2,4,5,6,8,9,10,11,12)
--- ============================================================================
+-- EVENTS (Months 1-12: 48 events, 26 core + 22 chained/urgent arcs; event_id = month * 100 + sequence_order)
+-- Portrait keys: treasurer, secretary, police_chief, activist, mayor, judge, union_boss, editor, mob_boss, council_speaker, prosecutor, developer
+-- is_urgent = 1 marks a 15-second timed crisis call (16 total; core urgent in Months 2,4,5,6,8,9,10,11,12)
 
 INSERT INTO events (event_id, month, sequence_order, speaker_name, portrait_key, dialogue_text, required_flag, forbidden_flag, is_urgent) VALUES
 -- MONTH 1
@@ -178,13 +173,8 @@ INSERT INTO events (event_id, month, sequence_order, speaker_name, portrait_key,
  'Polls open at six, Mayor. Ward bosses are already leaning on precinct captains. How many badges do you want at the school doors?',
  NULL, NULL, 0);
 
--- ============================================================================
--- CHOICES (3 to 4 choices per event = 152 choices across 48 events)
--- Rules enforced by SeedCheck:
--- 1. choice_id = event_id * 10 + choice_number
--- 2. Narrative wording only in choice_text (NO digits, $, %, or [Requires tags)
--- 3. Every event has at least one ungated (min_pop=0, min_res=0) non-negative reserve delta choice
--- ============================================================================
+-- CHOICES (152 choices across 48 events; choice_id = event_id * 10 + choice_number)
+-- SeedCheck rules: pure narrative choice_text (no digits, $, %, or [Requires), and >= 1 ungated non-negative reserve fallback per event.
 
 INSERT INTO choices (choice_id, event_id, choice_text, min_popularity, min_reserves, delta_popularity, delta_reserves, delta_personal, delta_heat, sets_flag, news_headline, news_body) VALUES
 -- Event 101: Winter Potholes
@@ -739,10 +729,7 @@ INSERT INTO choices (choice_id, event_id, choice_text, min_popularity, min_reser
  'CITY HALL BLAMES PIER PAPERWORK',
  'Aides blamed clerical sign-offs while marshals padlocked two riverfront warehouse bays.');
 
--- ============================================================================
--- RUMORS (Hidden Corruption Heat Feedback Channel - Tiers: 20, 40, 60, 75)
--- Kept under 135 chars so every body fits cleanly in 2 lines on the broadsheet.
--- ============================================================================
+-- RUMORS (Hidden Corruption Heat tiers: 20, 40, 60, 75; body < 135 chars for 2-line broadsheet fit)
 
 INSERT INTO rumors (min_heat, headline, body) VALUES
 (20, 'CLERKS QUESTION UNCHECKED CITY HALL VOUCHERS',
