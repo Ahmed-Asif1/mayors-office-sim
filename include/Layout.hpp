@@ -8,50 +8,50 @@
 // instead of scattering raw x/y numbers through the code.
 namespace Layout {
 
-    // Main menu (slimmer centered walnut dossier so the pixel-art office frames both sides)
-    constexpr sf::FloatRect MENU_PANEL({350.0f, 56.0f}, {580.0f, 608.0f});
-    constexpr sf::FloatRect MENU_SEAL_BOX({544.0f, 76.0f}, {86.0f, 86.0f});
-    constexpr sf::FloatRect MENU_PORTRAIT_RIGHT({648.0f, 74.0f}, {90.0f, 90.0f});
-    constexpr sf::FloatRect MENU_PORTRAIT_CENTER({595.0f, 74.0f}, {90.0f, 90.0f});
+    // Main menu (centered dark card so the office shows on both sides)
+    constexpr sf::FloatRect MENU_PANEL({350.0f, 56.0f}, {580.0f, 608.0f});          // Main menu outer box
+    constexpr sf::FloatRect MENU_SEAL_BOX({544.0f, 76.0f}, {86.0f, 86.0f});         // City seal badge at top
+    constexpr sf::FloatRect MENU_PORTRAIT_RIGHT({648.0f, 74.0f}, {90.0f, 90.0f});   // Mayor portrait next to seal
+    constexpr sf::FloatRect MENU_PORTRAIT_CENTER({595.0f, 74.0f}, {90.0f, 90.0f});  // Centered portrait if seal is missing
 
-    constexpr float SLOT_CARD_START_X = 384.0f;
+    constexpr float SLOT_CARD_START_X = 384.0f; // Save Slot 1-3 card row
     constexpr float SLOT_CARD_Y       = 258.0f;
     constexpr float SLOT_CARD_STEP_X  = 174.0f;
     constexpr float SLOT_CARD_W       = 164.0f;
     constexpr float SLOT_CARD_H       = 82.0f;
 
-    constexpr sf::FloatRect MENU_NAME_BOX({384.0f, 358.0f}, {512.0f, 44.0f});
-    constexpr sf::FloatRect BTN_PLAY_EMPTY({384.0f, 418.0f}, {512.0f, 50.0f});
-    constexpr sf::FloatRect BTN_CONTINUE({384.0f, 418.0f}, {314.0f, 50.0f});
-    constexpr sf::FloatRect BTN_NEW_TERM({710.0f, 418.0f}, {186.0f, 50.0f});
+    constexpr sf::FloatRect MENU_NAME_BOX({384.0f, 358.0f}, {512.0f, 44.0f});       // Mayor name text input box
+    constexpr sf::FloatRect BTN_PLAY_EMPTY({384.0f, 418.0f}, {512.0f, 50.0f});      // Main menu Play button (empty slot)
+    constexpr sf::FloatRect BTN_CONTINUE({384.0f, 418.0f}, {314.0f, 50.0f});        // Main menu Resume button (saved slot)
+    constexpr sf::FloatRect BTN_NEW_TERM({710.0f, 418.0f}, {186.0f, 50.0f});        // Main menu New Game button
 
-    constexpr sf::FloatRect BTN_HOW_TO_PLAY({384.0f, 514.0f}, {120.0f, 42.0f});
-    constexpr sf::FloatRect BTN_TOGGLE_PREVIEW({514.0f, 514.0f}, {126.0f, 42.0f});
-    constexpr sf::FloatRect BTN_ARCHIVES({650.0f, 514.0f}, {120.0f, 42.0f});
-    constexpr sf::FloatRect BTN_EXIT({780.0f, 514.0f}, {116.0f, 42.0f});
+    constexpr sf::FloatRect BTN_HOW_TO_PLAY({384.0f, 514.0f}, {120.0f, 42.0f});     // Bottom-left How to Play button
+    constexpr sf::FloatRect BTN_TOGGLE_PREVIEW({514.0f, 514.0f}, {126.0f, 42.0f});  // Blind Mode toggle button
+    constexpr sf::FloatRect BTN_ARCHIVES({650.0f, 514.0f}, {120.0f, 42.0f});        // Past Terms & Trophies button
+    constexpr sf::FloatRect BTN_EXIT({780.0f, 514.0f}, {116.0f, 42.0f});            // Bottom-right Quit button
 
-    // Top Editorial Noir HUD ribbon (seamless walnut strip with hairline dividers)
-    constexpr sf::FloatRect HUD_BAR({0.0f, 0.0f}, {1280.0f, 60.0f});
-    constexpr sf::FloatRect HUD_APPROVAL_BOX({260.0f, 6.0f}, {264.0f, 48.0f});
-    constexpr sf::FloatRect HUD_APPROVAL_BAR({306.0f, 36.0f}, {204.0f, 12.0f});
-    constexpr sf::FloatRect HUD_TREASURY_BOX({536.0f, 6.0f}, {284.0f, 48.0f});
-    constexpr sf::FloatRect HUD_PERSONAL_BOX({832.0f, 6.0f}, {182.0f, 48.0f});
-    constexpr sf::FloatRect BTN_HUB_HELP({1022.0f, 12.0f}, {34.0f, 36.0f});
-    constexpr sf::FloatRect BTN_HUB_MUTE({1062.0f, 12.0f}, {58.0f, 36.0f});
-    constexpr sf::FloatRect BTN_HUB_FULLSCREEN({1126.0f, 12.0f}, {66.0f, 36.0f});
-    constexpr sf::FloatRect BTN_HUB_MENU({1198.0f, 12.0f}, {66.0f, 36.0f});
+    // Top HUD ribbon (runs left to right across the top of the screen)
+    constexpr sf::FloatRect HUD_BAR({0.0f, 0.0f}, {1280.0f, 60.0f});                // Full top HUD strip
+    constexpr sf::FloatRect HUD_APPROVAL_BOX({260.0f, 6.0f}, {264.0f, 48.0f});      // Approval stat area + popup anchor
+    constexpr sf::FloatRect HUD_APPROVAL_BAR({306.0f, 36.0f}, {204.0f, 12.0f});     // Approval progress bar
+    constexpr sf::FloatRect HUD_TREASURY_BOX({536.0f, 6.0f}, {284.0f, 48.0f});      // City Treasury stat area
+    constexpr sf::FloatRect HUD_PERSONAL_BOX({832.0f, 6.0f}, {182.0f, 48.0f});      // Personal Cash area (clickable at $120k)
+    constexpr sf::FloatRect BTN_HUB_HELP({1022.0f, 12.0f}, {34.0f, 36.0f});         // Top-right '?' tutorial button
+    constexpr sf::FloatRect BTN_HUB_MUTE({1062.0f, 12.0f}, {58.0f, 36.0f});         // Top-right Mute button
+    constexpr sf::FloatRect BTN_HUB_FULLSCREEN({1126.0f, 12.0f}, {66.0f, 36.0f});   // Top-right Full / Window button
+    constexpr sf::FloatRect BTN_HUB_MENU({1198.0f, 12.0f}, {66.0f, 36.0f});         // Top-right Menu button
 
-    // Tactile Brass Tax Regulator prop on the mahogany desk (compact so Phone & Newspaper lead)
-    constexpr sf::FloatRect DESK_TAX_PROP({396.0f, 460.0f}, {188.0f, 124.0f});
-    constexpr sf::FloatRect DESK_TAX_PLATE({384.0f, 588.0f}, {212.0f, 28.0f});
+    // Brass Tax Regulator prop on the mahogany desk
+    constexpr sf::FloatRect DESK_TAX_PROP({396.0f, 460.0f}, {188.0f, 124.0f});      // Clickable 5-notch tax lever sprite
+    constexpr sf::FloatRect DESK_TAX_PLATE({384.0f, 588.0f}, {212.0f, 28.0f});      // Nameplate right under the tax lever
 
-    // Brief "Hot Off the Press" headline & unlock toast strip cleanly below the FloatingPopup band (y = 82..134)
+    // Brief headline strip on the desk (sits below floating HUD popups so they never overlap)
     constexpr sf::FloatRect DESK_TOAST({250.0f, 144.0f}, {780.0f, 36.0f});
 
-    // Bottom desk lip action bar (End Month centered; Bond & Flee appear only when unlocked)
-    constexpr sf::FloatRect BTN_BOND({68.0f, 646.0f}, {310.0f, 44.0f});
-    constexpr sf::FloatRect BTN_ADVANCE_MONTH({410.0f, 646.0f}, {460.0f, 44.0f});
-    constexpr sf::FloatRect BTN_FLEE({902.0f, 646.0f}, {310.0f, 44.0f});
+    // Bottom desk action bar
+    constexpr sf::FloatRect BTN_BOND({68.0f, 646.0f}, {310.0f, 44.0f});             // Bottom-left Emergency Bond button
+    constexpr sf::FloatRect BTN_ADVANCE_MONTH({410.0f, 646.0f}, {460.0f, 44.0f});   // Bottom-center End Month / Answer Phone button
+    constexpr sf::FloatRect BTN_FLEE({902.0f, 646.0f}, {310.0f, 44.0f});            // Bottom-right Flee Country button
 
     // Executive Orders Dossier modal (opened by clicking the Manila Folder on the desk)
     constexpr sf::FloatRect ORDERS_MODAL({260.0f, 118.0f}, {760.0f, 484.0f});
@@ -92,23 +92,23 @@ namespace Layout {
     constexpr float CHOICE_GAP_4          = 8.0f;
 
     // Broadsheet Newspaper overlay
-    constexpr sf::FloatRect NEWSPAPER_SHEET({164.0f, 26.0f}, {952.0f, 668.0f});
-    constexpr sf::FloatRect NEWSPAPER_EAR_LEFT({196.0f, 44.0f}, {152.0f, 44.0f});
-    constexpr sf::FloatRect NEWSPAPER_EAR_RIGHT({932.0f, 44.0f}, {152.0f, 44.0f});
-    constexpr sf::FloatRect BTN_NEWS_PREV({196.0f, 638.0f}, {200.0f, 40.0f});
-    constexpr sf::FloatRect BTN_NEWS_CLOSE({520.0f, 638.0f}, {240.0f, 40.0f});
-    constexpr sf::FloatRect BTN_NEWS_NEXT({884.0f, 638.0f}, {200.0f, 40.0f});
+    constexpr sf::FloatRect NEWSPAPER_SHEET({164.0f, 26.0f}, {952.0f, 668.0f});     // Full newspaper page
+    constexpr sf::FloatRect NEWSPAPER_EAR_LEFT({196.0f, 44.0f}, {152.0f, 44.0f});   // Top-left edition box
+    constexpr sf::FloatRect NEWSPAPER_EAR_RIGHT({932.0f, 44.0f}, {152.0f, 44.0f});  // Top-right weather/edition box
+    constexpr sf::FloatRect BTN_NEWS_PREV({196.0f, 638.0f}, {200.0f, 40.0f});       // Bottom-left Newer page button
+    constexpr sf::FloatRect BTN_NEWS_CLOSE({520.0f, 638.0f}, {240.0f, 40.0f});      // Bottom-center Close Paper button
+    constexpr sf::FloatRect BTN_NEWS_NEXT({884.0f, 638.0f}, {200.0f, 40.0f});       // Bottom-right Older page button
 
     // Ending Special Edition screen
-    constexpr sf::FloatRect ENDING_SHEET({112.0f, 24.0f}, {1056.0f, 672.0f});
-    constexpr sf::FloatRect ENDING_BANNER({144.0f, 72.0f}, {992.0f, 26.0f});
-    constexpr sf::FloatRect ENDING_PHOTO({514.0f, 158.0f}, {232.0f, 134.0f});
-    constexpr sf::FloatRect ENDING_CHART({144.0f, 314.0f}, {602.0f, 154.0f});
-    constexpr sf::FloatRect ENDING_AUDIT_BOX({772.0f, 160.0f}, {364.0f, 454.0f});
-    constexpr sf::FloatRect ENDING_HEAT_BOX({788.0f, 406.0f}, {332.0f, 192.0f});
-    constexpr sf::FloatRect ENDING_HEAT_BAR({808.0f, 488.0f}, {292.0f, 16.0f});
-    constexpr sf::FloatRect BTN_ENDING_MENU({380.0f, 636.0f}, {240.0f, 42.0f});
-    constexpr sf::FloatRect BTN_ENDING_ARCHIVES({660.0f, 636.0f}, {240.0f, 42.0f});
+    constexpr sf::FloatRect ENDING_SHEET({112.0f, 24.0f}, {1056.0f, 672.0f});       // Full ending newspaper sheet
+    constexpr sf::FloatRect ENDING_BANNER({144.0f, 72.0f}, {992.0f, 26.0f});        // Colored verdict banner strip
+    constexpr sf::FloatRect ENDING_PHOTO({514.0f, 158.0f}, {232.0f, 134.0f});       // Ending pixel-art photo frame
+    constexpr sf::FloatRect ENDING_CHART({144.0f, 314.0f}, {602.0f, 154.0f});       // 12-month Approval & Treasury graph
+    constexpr sf::FloatRect ENDING_AUDIT_BOX({772.0f, 160.0f}, {364.0f, 454.0f});   // Right-side final stats panel
+    constexpr sf::FloatRect ENDING_HEAT_BOX({788.0f, 406.0f}, {332.0f, 192.0f});    // Hidden Corruption Heat reveal box
+    constexpr sf::FloatRect ENDING_HEAT_BAR({808.0f, 488.0f}, {292.0f, 16.0f});     // Heat meter bar (with 85% raid tick)
+    constexpr sf::FloatRect BTN_ENDING_MENU({380.0f, 636.0f}, {240.0f, 42.0f});     // Bottom-left Main Menu button
+    constexpr sf::FloatRect BTN_ENDING_ARCHIVES({660.0f, 636.0f}, {240.0f, 42.0f}); // Bottom-right Archives & Trophies button
 
     // Archives & Trophy Gallery screen
     constexpr sf::FloatRect ARCHIVES_SHEET({100.0f, 30.0f}, {1080.0f, 660.0f});

@@ -232,50 +232,50 @@ private:
     float stampTimer_ = 0.0f;
 
     // Main menu buttons
-    UIWidgets::Button btnNewTerm_;
-    UIWidgets::Button btnContinue_;
-    UIWidgets::Button btnHowToPlay_;
-    UIWidgets::Button btnTogglePreview_;
-    UIWidgets::Button btnArchives_;
-    UIWidgets::Button btnExit_;
+    UIWidgets::Button btnNewTerm_;       // Play (empty slot) or New Game (occupied slot)
+    UIWidgets::Button btnContinue_;      // Resume saved term
+    UIWidgets::Button btnHowToPlay_;     // Opens Mayor's Briefing modal
+    UIWidgets::Button btnTogglePreview_; // Blind Mode On/Off toggle
+    UIWidgets::Button btnArchives_;      // Opens Past Terms & Trophies
+    UIWidgets::Button btnExit_;          // Closes the game window
 
-    // Office desk hotspots and action buttons
-    UIWidgets::Hotspot phoneHotspot_;
-    UIWidgets::Hotspot ordersHotspot_;
-    UIWidgets::Hotspot newsHotspot_;
-    UIWidgets::Button btnOrdersRally_;
-    UIWidgets::Button btnOrdersDeal_;
-    UIWidgets::Button btnOrdersBond_;
-    UIWidgets::Button btnOrdersFlee_;
-    UIWidgets::Button btnCloseOrders_;
-    UIWidgets::Button btnAdvanceMonth_;
-    UIWidgets::Button btnFlee_;
-    UIWidgets::Button btnBond_;
-    UIWidgets::Button btnHubHelp_;
-    UIWidgets::Button btnHubMute_;
-    UIWidgets::Button btnHubFullscreen_;
-    UIWidgets::Button btnHubMenu_;
-    UIWidgets::Button btnCloseStatement_;
-    UIWidgets::Button btnCloseTutorial_;
+    // Office desk hotspots and Orders modal buttons
+    UIWidgets::Hotspot phoneHotspot_;    // Left desk rotary phone (P)
+    UIWidgets::Hotspot ordersHotspot_;   // Right-center Executive Orders folder (O)
+    UIWidgets::Hotspot newsHotspot_;     // Far-right Newspaper stack (N)
+    UIWidgets::Button btnOrdersRally_;   // Hold Public Rally button inside Orders
+    UIWidgets::Button btnOrdersDeal_;    // Cut Backroom Deal button inside Orders
+    UIWidgets::Button btnOrdersBond_;    // Issue Emergency Bond button inside Orders
+    UIWidgets::Button btnOrdersFlee_;    // Board Midnight Charter button inside Orders
+    UIWidgets::Button btnCloseOrders_;   // Close Folder button inside Orders
+    UIWidgets::Button btnAdvanceMonth_;  // Bottom-center End Month / Pick Up Phone button
+    UIWidgets::Button btnFlee_;          // Bottom-right Flee Country button (unlocked at $120k)
+    UIWidgets::Button btnBond_;          // Bottom-left Emergency Bond button (unlocked < $20k)
+    UIWidgets::Button btnHubHelp_;       // Top-right '?' briefing button
+    UIWidgets::Button btnHubMute_;       // Top-right Mute button
+    UIWidgets::Button btnHubFullscreen_; // Top-right Full / Window button
+    UIWidgets::Button btnHubMenu_;       // Top-right Menu button
+    UIWidgets::Button btnCloseStatement_;// Continue button on End-of-Month Ledger
+    UIWidgets::Button btnCloseTutorial_; // Play button on Mayor's Briefing modal
 
     // Phone call choice cards and blind-mode toggle
     std::vector<UIWidgets::ChoiceCard> choiceCards_;
-    UIWidgets::Button btnDialoguePreview_;
+    UIWidgets::Button btnDialoguePreview_; // Top-right Blind Mode (H) toggle inside phone call
 
     // Newspaper, ending, and archives screen buttons
-    UIWidgets::Button btnCloseNewspaper_;
-    UIWidgets::Button btnNewsPrev_;
-    UIWidgets::Button btnNewsNext_;
-    UIWidgets::Button btnEndingMenu_;
-    UIWidgets::Button btnEndingArchives_;
-    UIWidgets::Button btnArchivesTabRuns_;
-    UIWidgets::Button btnArchivesTabTrophies_;
-    UIWidgets::Button btnCloseTrophyModal_;
-    UIWidgets::Button btnArchivesBack_;
-    UIWidgets::Button btnArchivesClear_;
-    UIWidgets::Button btnArchivesPrev_;
-    UIWidgets::Button btnArchivesNext_;
-    std::vector<std::pair<int, UIWidgets::Button>> archiveDeleteButtons_;
+    UIWidgets::Button btnCloseNewspaper_;      // Bottom-center Close Paper button
+    UIWidgets::Button btnNewsPrev_;            // Bottom-left Newer page button
+    UIWidgets::Button btnNewsNext_;            // Bottom-right Older page button
+    UIWidgets::Button btnEndingMenu_;          // Ending screen Main Menu button
+    UIWidgets::Button btnEndingArchives_;      // Ending screen Archives & Trophies button
+    UIWidgets::Button btnArchivesTabRuns_;     // Past Terms tab button
+    UIWidgets::Button btnArchivesTabTrophies_; // Trophies (X/8) tab button
+    UIWidgets::Button btnCloseTrophyModal_;    // Close button on Trophy Detail popup
+    UIWidgets::Button btnArchivesBack_;        // Archives Back to Menu button
+    UIWidgets::Button btnArchivesClear_;       // Archives Clear All History button (2-click)
+    UIWidgets::Button btnArchivesPrev_;        // Archives Newer page button
+    UIWidgets::Button btnArchivesNext_;        // Archives Older page button
+    std::vector<std::pair<int, UIWidgets::Button>> archiveDeleteButtons_; // Per-row Delete buttons
 };
 
 #endif // GAME_HPP
