@@ -290,7 +290,7 @@ void drawRightText(sf::RenderTarget& target, const string& str,
 
 // Scales a texture to fit inside frame without stretching, keeping it centered.
 void drawFittedSprite(sf::RenderTarget& target, const sf::Texture& tex,
-                      sf::FloatRect frame, float padding) {
+                      sf::FloatRect frame, float padding, float rotationDegrees) {
     const sf::Vector2u texSize = tex.getSize();
     if (texSize.x == 0 || texSize.y == 0) {
         return;
@@ -305,10 +305,20 @@ void drawFittedSprite(sf::RenderTarget& target, const sf::Texture& tex,
     sprite.setScale({scale, scale});
     const float drawW = static_cast<float>(texSize.x) * scale;
     const float drawH = static_cast<float>(texSize.y) * scale;
-    sprite.setPosition({
-        round(frame.position.x + (frame.size.x - drawW) * 0.5f),
-        round(frame.position.y + (frame.size.y - drawH) * 0.5f)
-    });
+
+    if (rotationDegrees != 0.0f) {
+        sprite.setOrigin({static_cast<float>(texSize.x) * 0.5f, static_cast<float>(texSize.y) * 0.5f});
+        sprite.setRotation(sf::degrees(rotationDegrees));
+        sprite.setPosition({
+            round(frame.position.x + frame.size.x * 0.5f),
+            round(frame.position.y + frame.size.y * 0.5f)
+        });
+    } else {
+        sprite.setPosition({
+            round(frame.position.x + (frame.size.x - drawW) * 0.5f),
+            round(frame.position.y + (frame.size.y - drawH) * 0.5f)
+        });
+    }
     target.draw(sprite);
 }
 
@@ -419,6 +429,10 @@ void Button::draw(sf::RenderTarget& target, const sf::Font& font, unsigned int c
             textColor = sf::Color(255, 248, 232, 255);
         }
     }
+
+    if (customFill)      fill      = *customFill;
+    if (customOutline)   outline   = *customOutline;
+    if (customTextColor) textColor = *customTextColor;
 
     drawPanel(target, bounds, fill, outline, (hovered || isReadyAction || isActive) && enabled ? 2.0f : 1.5f);
 
@@ -696,13 +710,19 @@ void Hotspot::draw(sf::RenderTarget& target, AssetManager& assets, float pulseSe
         const float hoverLiftY = hovered ? -4.0f : 0.0f;
         const float drawW = static_cast<float>(texSize.x) * scale;
         const float drawH = static_cast<float>(texSize.y) * scale;
+        const float leftX = round(bounds.position.x + (bounds.size.x - drawW) * 0.5f + shakeX);
+        const float topY  = round(bounds.position.y + bounds.size.y - drawH - 8.0f + hoverLiftY);
 
-        // Anchor each prop near the bottom of its footprint so shorter objects (like the newspaper)
-        // rest directly on their contact shadow instead of floating in mid-air.
-        sprite.setPosition({
-            round(bounds.position.x + (bounds.size.x - drawW) * 0.5f + shakeX),
-            round(bounds.position.y + bounds.size.y - drawH - 8.0f + hoverLiftY)
-        });
+        sprite.setColor(tint);
+        if (rotationDegrees != 0.0f) {
+            sprite.setOrigin({static_cast<float>(texSize.x) * 0.5f, static_cast<float>(texSize.y) * 0.5f});
+            sprite.setRotation(sf::degrees(rotationDegrees));
+            sprite.setPosition({leftX + drawW * 0.5f, topY + drawH * 0.5f});
+        } else {
+            // Anchor each prop near the bottom of its footprint so shorter objects (like the newspaper)
+            // rest directly on their contact shadow instead of floating in mid-air.
+            sprite.setPosition({leftX, topY});
+        }
     }
     target.draw(sprite);
 
