@@ -2,8 +2,11 @@
 
 [![Build, Test & Release (Windows)](https://github.com/Ahmed-Asif1/mayors-office-sim/actions/workflows/build.yml/badge.svg)](https://github.com/Ahmed-Asif1/mayors-office-sim/actions/workflows/build.yml)
 [![Release v1.0.0](https://img.shields.io/github/v/release/Ahmed-Asif1/mayors-office-sim?label=Download)](https://github.com/Ahmed-Asif1/mayors-office-sim/releases/tag/1.0.0)
+![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus&logoColor=white)
+![SFML 3.1.0](https://img.shields.io/badge/SFML-3.1.0-8CC445)
+![SQLite 3.54.1](https://img.shields.io/badge/SQLite-3.54.1-003B57?logo=sqlite&logoColor=white)
 
-A 12-month political city-management game written in **C++20** with **SFML 3.1.0** and embedded **SQLite 3.54.1**. Sit behind the Mayor's desk, answer two calls a month, set taxes, read the fallout in *The Metropolitan Chronicle*, and try to survive until Election Night.
+A 12-month political city-management game written in **C++20** with **SFML 3.1.0** and embedded **SQLite 3.54.1**. Sit behind a 1950s Mayor's desk, answer two calls a month, set taxes, read the fallout in *The Metropolitan Chronicle*, and try to survive until Election Night.
 
 ![Mayor's Office Desk](docs/screenshots/office-desk.png)
 
@@ -13,13 +16,19 @@ A 12-month political city-management game written in **C++20** with **SFML 3.1.0
 
 ## Screenshots
 
-| Main Menu (3 Slots) | Executive Orders Dossier |
+| Main Menu (3 Save Slots) | Crisis Mode Desk (Storm & Escape) |
 | :---: | :---: |
-| ![Main Menu](docs/screenshots/main-menu.png) | ![Executive Orders](docs/screenshots/executive-orders.png) |
-| **Phone Call Decisions** | **The Metropolitan Chronicle** |
-| ![Phone Call](docs/screenshots/phone-call.png) | ![Newspaper](docs/screenshots/newspaper.png) |
+| ![Main Menu](docs/screenshots/main-menu.png) | ![Crisis Desk](docs/screenshots/crisis-desk.png) |
+| **Phone Call Decisions** | **15s Urgent Call & Locked Choices** |
+| ![Phone Call](docs/screenshots/phone-call.png) | ![Urgent & Locked Call](docs/screenshots/urgent-locked-call.png) |
+| **Executive Orders Dossier** | **The Metropolitan Chronicle** |
+| ![Executive Orders](docs/screenshots/executive-orders.png) | ![Newspaper](docs/screenshots/newspaper.png) |
+| **City Hall Archives (Past Terms)** | **8-Ending Trophy Gallery** |
+| ![Archives](docs/screenshots/archives.png) | ![Trophy Gallery](docs/screenshots/trophies.png) |
 
-![Ending Report](docs/screenshots/ending-raid.png)
+| Special-Edition Ending Report & 12-Month Chart |
+| :---: |
+| ![Ending Report](docs/screenshots/ending-raid.png) |
 
 ---
 
