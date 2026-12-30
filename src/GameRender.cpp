@@ -102,23 +102,23 @@ void Game::renderMainMenu() {
     const float innerL  = panel.position.x + 34.0f;
     const float innerW  = panel.size.x - 68.0f;
 
-    drawBackdropDim(135);
-    drawDoubleFrame(panel, COLOR_WOOD_DARK, COLOR_GOLD_EDGE, COLOR_BRONZE, 2.5f, 8.0f);
+    drawBackdropDim(135);                                                              // Dim office behind menu (0..255)
+    drawDoubleFrame(panel, COLOR_WOOD_DARK, COLOR_GOLD_EDGE, COLOR_BRONZE, 2.5f, 8.0f); // Outer/inner frame + thickness + inset
 
     // City Hall seal + Mayor portrait
     const sf::FloatRect portraitBox = assets_.hasTextureFile("city_hall_seal")
         ? Layout::MENU_PORTRAIT_RIGHT : Layout::MENU_PORTRAIT_CENTER;
     if (assets_.hasTextureFile("city_hall_seal")) {
-        drawFittedSprite(window_, assets_.getTexture("city_hall_seal"), Layout::MENU_SEAL_BOX, 0.0f);
+        drawFittedSprite(window_, assets_.getTexture("city_hall_seal"), Layout::MENU_SEAL_BOX, 0.0f); // target, texture, box, padding
     }
-    drawPanel(window_, portraitBox, sf::Color(45, 71, 107, 255), COLOR_GOLD_EDGE, 2.0f);
-    drawFittedSprite(window_, assets_.getTexture("mayor"), portraitBox, 3.0f);
+    drawPanel(window_, portraitBox, sf::Color(45, 71, 107, 255), COLOR_GOLD_EDGE, 2.0f); // portrait bg, gold border, thickness
+    drawFittedSprite(window_, assets_.getTexture("mayor"), portraitBox, 3.0f);           // 3px inner padding
 
-    // Editorial serif masthead
-    drawCenteredText(window_, "THE MAYOR'S OFFICE", serifBold, 29, COLOR_GOLD_TEXT, centerX, 174.0f);
+    // Title and subtitle at top of menu
+    drawCenteredText(window_, "THE MAYOR'S OFFICE", serifBold, 29, COLOR_GOLD_TEXT, centerX, 174.0f); // font, size, color, centerX, y
     drawCenteredText(window_, "Twelve months in City Hall. Every call leaves a paper trail.",
-                     serifItalic, 14, sf::Color(208, 198, 178, 255), centerX, 212.0f, innerW);
-    drawRule(window_, innerL, 240.0f, innerW, 1.0f, COLOR_BRONZE);
+                     serifItalic, 14, sf::Color(208, 198, 178, 255), centerX, 212.0f, innerW);        // centerX, y, maxWidth
+    drawRule(window_, innerL, 240.0f, innerW, 1.0f, COLOR_BRONZE);                                    // x, y, width, thickness, color
 
     // 3 compact Save ledger tabs
     for (int i = 0; i < 3; ++i) {
@@ -203,22 +203,22 @@ void Game::renderHud() {
     const sf::Color labelCol(190, 178, 156, 255);
     const sf::Color divCol(88, 70, 44, 255);
 
-    // 1. Month & Mayor Identity
+    // 1. Month & Mayor Identity (far left of top HUD)
     const int shownMonth = min(city_.currentMonth, Constants::MAX_MONTHS);
-    drawText(window_, toUpperAscii(monthName(city_.currentMonth)), uiBold, 15, COLOR_GOLD_TEXT, 18.0f, 10.0f, 144.0f);
+    drawText(window_, toUpperAscii(monthName(city_.currentMonth)), uiBold, 15, COLOR_GOLD_TEXT, 18.0f, 10.0f, 144.0f); // font, size, color, x, y, maxW
     drawRightText(window_, "Mo " + to_string(shownMonth) + "/" + to_string(Constants::MAX_MONTHS),
-                  uiFont, 12, labelCol, 244.0f, 12.0f);
-    drawText(window_, formatMayorTitle(city_.mayorName), uiFont, 13, COLOR_LIGHT_TEXT, 18.0f, 34.0f, 166.0f);
+                  uiFont, 12, labelCol, 244.0f, 12.0f);                                                                // font, size, color, rightX, y
+    drawText(window_, formatMayorTitle(city_.mayorName), uiFont, 13, COLOR_LIGHT_TEXT, 18.0f, 34.0f, 166.0f);          // mayor name label
     drawRightText(window_, "Slot " + to_string(city_.slotId), uiFont, 11, sf::Color(156, 146, 128, 255), 244.0f, 36.0f);
-    drawVerticalRule(window_, 254.0f, 12.0f, 36.0f, 1.0f, divCol);
+    drawVerticalRule(window_, 254.0f, 12.0f, 36.0f, 1.0f, divCol);                                                     // x, y, height, thickness, color
 
     // 2. Public Approval with subtle 55% re-election goal tick
-    drawFittedSprite(window_, assets_.getTexture("icon_approval"), sf::FloatRect({266.0f, 13.0f}, {32.0f, 32.0f}), 0.0f);
+    drawFittedSprite(window_, assets_.getTexture("icon_approval"), sf::FloatRect({266.0f, 13.0f}, {32.0f, 32.0f}), 0.0f); // {x, y}, {w, h}, padding
     const int shownPop = static_cast<int>(round(displayApproval_));
     const sf::Color appCol = city_.popularity >= Constants::POPULARITY_REELECTION_MIN ? COLOR_HUD_GREEN
                            : (city_.popularity >= 30 ? COLOR_HUD_AMBER : COLOR_HUD_RED);
-    drawText(window_, "Approval", uiFont, 12, labelCol, 306.0f, 11.0f);
-    drawRightText(window_, to_string(shownPop) + "%", uiBold, 16, appCol, 510.0f, 9.0f);
+    drawText(window_, "Approval", uiFont, 12, labelCol, 306.0f, 11.0f);                // label at (306, 11)
+    drawRightText(window_, to_string(shownPop) + "%", uiBold, 16, appCol, 510.0f, 9.0f); // percentage lined up to x=510
     StatBar(Layout::HUD_APPROVAL_BAR, "", displayApproval_,
             static_cast<float>(Constants::MAX_POPULARITY),
             static_cast<float>(Constants::POPULARITY_REELECTION_MIN))
@@ -226,15 +226,15 @@ void Game::renderHud() {
     drawVerticalRule(window_, 528.0f, 12.0f, 36.0f, 1.0f, divCol);
 
     // 3. City Treasury + Monthly Net Forecast
-    drawFittedSprite(window_, assets_.getTexture("icon_treasury"), sf::FloatRect({542.0f, 13.0f}, {32.0f, 32.0f}), 0.0f);
+    drawFittedSprite(window_, assets_.getTexture("icon_treasury"), sf::FloatRect({542.0f, 13.0f}, {32.0f, 32.0f}), 0.0f); // {x, y}, {w, h}, padding
     const int shownRes = static_cast<int>(round(displayTreasury_));
     const int netMo = city_.getMonthlyNetBudget();
     drawText(window_, "Treasury", uiFont, 12, labelCol, 582.0f, 11.0f);
     drawRightText(window_, formatShortCurrencyDelta(netMo) + "/mo", uiBold, 12,
-                  netMo >= 0 ? COLOR_HUD_GREEN : COLOR_HUD_RED, 810.0f, 12.0f);
+                  netMo >= 0 ? COLOR_HUD_GREEN : COLOR_HUD_RED, 810.0f, 12.0f);        // green if surplus, red if deficit
     drawText(window_, formatCurrency(shownRes), uiBold, 18,
              city_.cityReserves > Constants::CRISIS_TREASURY_THRESHOLD ? sf::Color(246, 240, 226, 255) : COLOR_HUD_RED,
-             582.0f, 30.0f, 228.0f);
+             582.0f, 30.0f, 228.0f);                                                   // x, y, maxWidth
     drawVerticalRule(window_, 824.0f, 12.0f, 36.0f, 1.0f, divCol);
 
     // 4. Personal Cash (clickable shortcut to Orders/Escape once $120k is reached)
@@ -242,44 +242,44 @@ void Game::renderHud() {
     const bool personalHovered = city_.canFlee() && !modalOpen && Layout::HUD_PERSONAL_BOX.contains(mouseWorldPos_);
     if (city_.canFlee()) {
         drawPanel(window_, Layout::HUD_PERSONAL_BOX,
-                  personalHovered ? sf::Color(58, 42, 22, 255) : sf::Color(36, 27, 16, 210),
-                  personalHovered ? sf::Color(246, 214, 118, 255) : COLOR_GOLD_EDGE,
-                  personalHovered ? 1.5f : 1.0f);
+                  personalHovered ? sf::Color(58, 42, 22, 255) : sf::Color(36, 27, 16, 210), // fill color (brighter on hover)
+                  personalHovered ? sf::Color(246, 214, 118, 255) : COLOR_GOLD_EDGE,         // border color
+                  personalHovered ? 1.5f : 1.0f);                                            // border thickness
     }
-    drawFittedSprite(window_, assets_.getTexture("icon_personal"), sf::FloatRect({838.0f, 13.0f}, {32.0f, 32.0f}), 0.0f);
+    drawFittedSprite(window_, assets_.getTexture("icon_personal"), sf::FloatRect({838.0f, 13.0f}, {32.0f, 32.0f}), 0.0f); // {x, y}, {w, h}, padding
     const int shownPers = static_cast<int>(round(displayPersonal_));
     drawText(window_, city_.canFlee() ? "Personal (Flee!)" : "Personal",
-             uiFont, 12, city_.canFlee() ? COLOR_HUD_AMBER : labelCol, 876.0f, 11.0f, 132.0f);
+             uiFont, 12, city_.canFlee() ? COLOR_HUD_AMBER : labelCol, 876.0f, 11.0f, 132.0f); // font, size, color, x, y, maxW
     drawText(window_, formatCurrency(shownPers), uiBold, 18,
-             city_.canFlee() ? sf::Color(248, 214, 104, 255) : sf::Color(246, 240, 226, 255),
-             876.0f, 30.0f, 132.0f);
+             city_.canFlee() ? sf::Color(248, 214, 104, 255) : sf::Color(246, 240, 226, 255),  // gold when flee unlocked, else white
+             876.0f, 30.0f, 132.0f);                                                           // x, y, maxWidth
     drawVerticalRule(window_, 1018.0f, 12.0f, 36.0f, 1.0f, divCol);
 
-    // Utility controls integrated right into the top ribbon
-    btnHubHelp_.draw(window_, uiBold, 16);
-    btnHubMute_.draw(window_, uiBold, 12);
-    btnHubFullscreen_.draw(window_, uiBold, 12);
-    btnHubMenu_.draw(window_, uiBold, 13);
+    // Top-right HUD utility buttons (font size is the last argument)
+    btnHubHelp_.draw(window_, uiBold, 16);       // '?' tutorial button
+    btnHubMute_.draw(window_, uiBold, 12);       // Mute button
+    btnHubFullscreen_.draw(window_, uiBold, 12); // Full / Window toggle
+    btnHubMenu_.draw(window_, uiBold, 13);       // Back to Main Menu
 }
 
 // Draws helpful hover tooltips under Approval and Personal Cash HUD sections.
 void Game::renderHudTooltips() {
     const sf::Font& uiBold = assets_.getUiBoldFont();
     if (Layout::HUD_APPROVAL_BOX.contains(mouseWorldPos_)) {
-        const float tipW = 224.0f;
-        const float tipX = round(Layout::HUD_APPROVAL_BOX.position.x + (Layout::HUD_APPROVAL_BOX.size.x - tipW) * 0.5f);
-        const sf::FloatRect tipRect({tipX, 64.0f}, {tipW, 26.0f});
-        drawPanel(window_, tipRect, COLOR_PAPER, COLOR_GOLD_EDGE, 1.5f);
-        drawCenteredText(window_, "55%+ needed on Election Night", uiBold, 12, COLOR_INK,
-                         tipX + tipW * 0.5f, tipRect.position.y + 5.0f, tipW - 14.0f);
+        const float tipW = 224.0f;                                                                      // tooltip box width
+        const float tipX = round(Layout::HUD_APPROVAL_BOX.position.x + (Layout::HUD_APPROVAL_BOX.size.x - tipW) * 0.5f); // centered under Approval
+        const sf::FloatRect tipRect({tipX, 64.0f}, {tipW, 26.0f});                                      // {x, y}, {w, h} just below 60px HUD
+        drawPanel(window_, tipRect, COLOR_PAPER, COLOR_GOLD_EDGE, 1.5f);                                // cream fill, gold border, thickness
+        drawCenteredText(window_, "55%+ needed on Election Night", uiBold, 12, COLOR_INK,               // text, font, size, color
+                         tipX + tipW * 0.5f, tipRect.position.y + 5.0f, tipW - 14.0f);                  // centerX, y, maxWidth
     } else if (!city_.canFlee() && Layout::HUD_PERSONAL_BOX.contains(mouseWorldPos_)) {
-        const float tipW = 278.0f;
+        const float tipW = 278.0f;                                                                      // tooltip box width
         const float tipX = min(round(Layout::HUD_PERSONAL_BOX.position.x + (Layout::HUD_PERSONAL_BOX.size.x - tipW) * 0.5f),
-                               1266.0f - tipW);
-        const sf::FloatRect tipRect({tipX, 64.0f}, {tipW, 26.0f});
-        drawPanel(window_, tipRect, COLOR_PAPER, COLOR_GOLD_EDGE, 1.5f);
-        drawCenteredText(window_, "Reach $120k to unlock Midnight Charter", uiBold, 12, COLOR_INK,
-                         tipX + tipW * 0.5f, tipRect.position.y + 5.0f, tipW - 14.0f);
+                               1266.0f - tipW);                                                         // clamp so it stays inside right edge
+        const sf::FloatRect tipRect({tipX, 64.0f}, {tipW, 26.0f});                                      // {x, y}, {w, h} just below 60px HUD
+        drawPanel(window_, tipRect, COLOR_PAPER, COLOR_GOLD_EDGE, 1.5f);                                // cream fill, gold border, thickness
+        drawCenteredText(window_, "Reach $120k to unlock Midnight Charter", uiBold, 12, COLOR_INK,      // text, font, size, color
+                         tipX + tipW * 0.5f, tipRect.position.y + 5.0f, tipW - 14.0f);                  // centerX, y, maxWidth
     }
 }
 
@@ -920,11 +920,11 @@ void Game::renderChoiceStampOverlay() {
     const float stampOffsetX = min(cardRect.size.x - 100.0f, rightReserve + stampDrawW * 0.5f + 16.0f);
 
     sf::Sprite stamp(stampTex);
-    stamp.setOrigin({static_cast<float>(stampSize.x) * 0.5f, static_cast<float>(stampSize.y) * 0.5f});
-    stamp.setScale({finalScale, finalScale});
-    stamp.setRotation(sf::degrees(-8.0f));
-    const uint8_t stampAlpha = static_cast<uint8_t>(175 + static_cast<int>(80.0f * stampEase));
-    stamp.setColor(sf::Color(255, 255, 255, stampAlpha));
+    stamp.setOrigin({static_cast<float>(stampSize.x) * 0.5f, static_cast<float>(stampSize.y) * 0.5f}); // rotate around center
+    stamp.setScale({finalScale, finalScale});                                                          // shrinks 1.6x -> 1.0x on slam
+    stamp.setRotation(sf::degrees(-8.0f));                                                             // slight tilted stamp angle
+    const uint8_t stampAlpha = static_cast<uint8_t>(175 + static_cast<int>(80.0f * stampEase));        // fades in 175 -> 255
+    stamp.setColor(sf::Color(255, 255, 255, stampAlpha));                                              // white tint keeps PNG colors
     stamp.setPosition({
         round(cardRect.position.x + cardRect.size.x - stampOffsetX),
         round(cardRect.position.y + cardRect.size.y * 0.5f)
