@@ -20,18 +20,7 @@
 #include <windows.h>
 
 // Tells Windows not to blurry-upscale the window on 125%/150% laptop screens so text stays sharp.
-// Loaded from user32.dll at runtime so the binary still runs on older Windows versions.
 static void enableHighDpiAwareness() {
-    HMODULE user32 = GetModuleHandleA("user32.dll");
-    if (user32 != nullptr) {
-        using SetDpiCtxFn = BOOL(WINAPI*)(DPI_AWARENESS_CONTEXT);
-        auto setDpiCtx = reinterpret_cast<SetDpiCtxFn>(
-            reinterpret_cast<void*>(GetProcAddress(user32, "SetProcessDpiAwarenessContext"))
-        );
-        if (setDpiCtx != nullptr && setDpiCtx(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)) {
-            return;
-        }
-    }
     SetProcessDPIAware();
 }
 #endif

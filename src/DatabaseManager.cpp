@@ -32,14 +32,8 @@ static string columnText(sqlite3_stmt* handle, int col) {
 
 // Gets a text column where SQL NULL or "" means "no value" (std::nullopt).
 static optional<string> columnOptionalText(sqlite3_stmt* handle, int col) {
-    if (sqlite3_column_type(handle, col) == SQLITE_NULL) {
-        return nullopt;
-    }
     string val = columnText(handle, col);
-    if (val.empty()) {
-        return nullopt;
-    }
-    return val;
+    return val.empty() ? nullopt : optional<string>(val);
 }
 
 // Reads one row from an events SELECT query (columns 0..8) into an EventData struct.

@@ -11,29 +11,18 @@ AudioManager::AudioManager() {
     activeSounds_.reserve(8);
 }
 
-// Finds an audio file by exact path or by looking inside assets/audio/ for .ogg or .wav.
+// Finds an audio file inside assets/audio/ (accepts "menu_theme.ogg" or just "phone_ring").
 string AudioManager::resolveAudioPath(const string& fileOrKey) const {
-    // Strip folder and extension so callers can pass either "phone_ring" or "menu_theme.ogg".
-    string stem = fileOrKey;
-    const size_t slashPos = stem.find_last_of("/\\");
-    if (slashPos != string::npos) {
-        stem = stem.substr(slashPos + 1);
-    }
-    const size_t dotPos = stem.find_last_of('.');
-    if (dotPos != string::npos) {
-        stem = stem.substr(0, dotPos);
-    }
-
     const vector<string> candidates = {
-        fileOrKey,
         "assets/audio/" + fileOrKey,
-        "assets/audio/" + stem + ".ogg",
-        "assets/audio/" + stem + ".wav"
+        "assets/audio/" + fileOrKey + ".wav",
+        "assets/audio/" + fileOrKey + ".ogg",
+        fileOrKey
     };
 
     for (const string& path : candidates) {
         error_code ec;
-        if (filesystem::exists(path, ec) && filesystem::is_regular_file(path, ec)) {
+        if (filesystem::exists(path, ec)) {
             return path;
         }
     }
